@@ -33,7 +33,7 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Sesi login aktif | Device session, Sesi perangkat | |
 | Keluar | Logout, Log out, Sign out | |
 | Keluar semua perangkat | Logout all, Keluar dari semua perangkat | |
-| Kunci layar | Lock, Kunci Layar (PIN) | Tombol di layar kunci: "Buka", "Lupa PIN", "Keluar". |
+| Kunci layar | Lock, Kunci Layar (PIN) | Di layar kunci: "Lupa PIN", lalu menu pengguna berisi "Masuk dengan akun lain" dan "Keluar". PIN diperiksa sendiri di angka ke-6. |
 | Ganti pengguna | Switch user, Ganti akun | |
 
 ## Penjualan dan kasir

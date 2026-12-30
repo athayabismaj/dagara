@@ -89,6 +89,7 @@ Layar: `ui/checkout/` (POS, keranjang, pembayaran), `ui/cashier/session/`, `ui/c
   Bagian kasir selesai di `feat/redesign-kasir-k5`: satu layar kunci (`ui/kasir/kunci/`) di atas semua halaman kasir, jadi setelah
   dibuka kasir kembali ke tempat terakhir; `QuickPinLockOverlay` dihapus. Kunci kedua peran bertahan setelah aplikasi ditutup paksa.
   Cabang kasir di `PinScreen` dihapus di `feat/redesign-kasir-k5b`. Sisa: pemilik masih memakai route `pin` dan kembali ke Beranda.
+  Tampilan kedua peran disatukan di `feat/redesign-pin-v2`: `ui/auth/pin/PinPage` dipakai `PinScreen` (pemilik) dan `KasirLockScreen`.
 - [x] P1 · C5-a — POS pindah ke tata letak tablet baru di 720dp; spesifikasi 600dp.
   Path: `ui/checkout/CashierPosScreen.kt:250`. Saran: pakai WindowSizeClass Dagara dari area (i).
   Selesai di `feat/redesign-kasir-k1b`: keranjang menetap di kanan mulai 600dp.
@@ -260,7 +261,8 @@ Layar: `ui/auth/ForceChangePasswordScreen`, `ResetPinScreen`, `TenantSelectionSc
   Saran: pakai kepala halaman, kolom, tombol, panel merek tablet, dan mode gelap dari spesifikasi login.
 - [ ] P1 · E3/E4-d — File gemuk:
   - [x] `ui/auth/PinScreen.kt` (2.194 → 861): pecah ke `PinKeypad`, `PinUserChip`, `PinLockedView`, `PinIcons`,
-    preview ke file sendiri (`feat/redesign-pin-mode-gelap`).
+    preview ke file sendiri (`feat/redesign-pin-mode-gelap`). Tinggal 184 baris di `feat/redesign-pin-v2`: isinya pindah ke
+    `ui/auth/pin/`, dan komponen PIN lama dihapus. Tampilan Lupa PIN disamakan (`PinRecoveryLayout`).
   - `ui/auth/AuthViewModel.kt` (1.437, `ForgotPinViewModel` dipisah di `feat/redesign-lupa-pin`; tersisa `LoginViewModel`, `ForgotPasswordViewModel`, `TenantSwitchViewModel`,
     `LogoutController`).
 - [x] P1 · A9-d — Teks "Owner" di alur auth (mis. lupa sandi kasir, pesan peran tidak didukung) → "pemilik" (`feat/redesign-lupa-pin`).
