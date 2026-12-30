@@ -62,7 +62,7 @@ class PenawaranViewModelTest {
         vm.loadMore()
         advanceUntilIdle()
         assertEquals(50, vm.ids.size)
-        assertTrue(vm.state.value.list.error!!.startsWith("Tidak ada internet"))
+        assertTrue(vm.state.value.list.error!!.startsWith("Dagara sedang gangguan"))
         val asked = server.requests.size
         vm.loadMore()
         advanceUntilIdle()

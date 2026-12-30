@@ -68,7 +68,7 @@ class CetakLabelViewModelTest {
     fun `offline without saved data and deleted product are explained`() = scope.runTest {
         kit.isOffline = true
         val viewModel = viewModel()
-        assertEquals("Tidak tersambung ke internet. Periksa internet, lalu coba lagi.", viewModel.state.value.error)
+        assertEquals("Dagara sedang gangguan. Coba lagi sebentar lagi.", viewModel.state.value.error)
         kit.isOffline = false
         kit.products = emptyList()
         viewModel.load()

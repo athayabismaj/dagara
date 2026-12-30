@@ -282,7 +282,7 @@ class OfflineTransactionHistoryLoader(
 
         if (cached != null) {
             return@withContext OfflineReceiptDetailResult.DetailNotCached(
-                message = "Detail struk ini belum tersimpan untuk mode offline. Buka lagi saat ada internet.",
+                message = "Detail struk ini belum tersimpan di HP. Buka lagi saat ada internet.",
                 offlineDataLabel = formatOfflineDataLabel(cached.cachedAt),
             )
         }

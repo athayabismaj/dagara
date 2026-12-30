@@ -501,7 +501,7 @@ class CashierSyncRepositoryAndViewModelTest {
                 viewModel.uiState.first { !it.isServerOnline }
 
                 viewModel.onSyncNowClick()
-                val offlineState = viewModel.uiState.first { it.feedbackMessage?.contains("Dagara belum bisa dihubungi") == true }
+                val offlineState = viewModel.uiState.first { it.feedbackMessage == "Belum terkirim." }
                 assertEquals(0, runner.triggerCalls)
                 assertFalse(offlineState.isSyncing)
 
@@ -847,7 +847,7 @@ class CashierSyncRepositoryAndViewModelTest {
             val item = skewedSnapshot.items.first { it.id == "queue-$qId" }
             assertTrue(item.isDeferredByClock)
             assertEquals(
-                "Jam di data ini terlalu maju. Akan dikirim otomatis setelah $expectedHhmm.",
+                "Jam di catatan ini terlalu maju. Akan dikirim otomatis setelah $expectedHhmm.",
                 item.failureReason,
             )
 

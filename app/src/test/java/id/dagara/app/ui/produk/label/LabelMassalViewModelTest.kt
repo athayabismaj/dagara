@@ -103,7 +103,7 @@ class LabelMassalViewModelTest {
     fun `failed load can be retried and shows no products`() = scope.runTest {
         kit.isOffline = true
         val viewModel = viewModel()
-        assertTrue(viewModel.state.value.error!!.startsWith("Tidak tersambung"))
+        assertTrue(viewModel.state.value.error!!.startsWith("Dagara sedang gangguan"))
         kit.isOffline = false
         viewModel.load()
         runCurrent()

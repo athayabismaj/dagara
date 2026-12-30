@@ -30,7 +30,7 @@ object CashierSyncErrorFormatter {
             val hhmm = Instant.ofEpochMilli(deferredUntilMillis)
                 .atZone(ZoneId.systemDefault())
                 .format(TIME_FORMATTER)
-            return "Jam di data ini terlalu maju. Akan dikirim otomatis setelah $hhmm."
+            return "Jam di catatan ini terlalu maju. Akan dikirim otomatis setelah $hhmm."
         }
 
         if (normalizedCode == CashSessionActiveBlockingMatcher.ERROR_CODE_ACTIVE_SESSION_BLOCKING_OPEN) {
@@ -73,10 +73,10 @@ object CashierSyncErrorFormatter {
         "PRODUCT_NOT_FOUND" to "Ada barang yang tidak ditemukan. Menunggu keputusan pemilik.",
         "SYNC_REVIEW_QUEUE_FULL" to
             "Terlalu banyak data menunggu keputusan pemilik. Dikirim lagi otomatis setelah sebagian diputuskan.",
-        "OFFLINE_TIME_IN_FUTURE" to "Jam di data ini terlalu maju. Periksa jam HP ini, lalu hubungi pemilik.",
+        "OFFLINE_TIME_IN_FUTURE" to "Jam di catatan ini terlalu maju. Periksa jam HP ini, lalu hubungi pemilik.",
         "OFFLINE_TIME_BEFORE_SESSION" to "Waktu data lebih awal dari pembukaan shift. Perlu dicek pemilik.",
         "OFFLINE_SESSION_TOO_OLD" to "Shift offline terlalu lama belum terkirim. Perlu dicek pemilik.",
-        "OFFLINE_AFTER_SESSION_CLOSED" to "Data dibuat setelah shift ditutup. Perlu dicek pemilik.",
+        "OFFLINE_AFTER_SESSION_CLOSED" to "Ini dicatat setelah shift ditutup. Perlu dicek pemilik.",
         "OFFLINE_DEPENDENCY_MISSING" to "Menunggu data sebelumnya (pelanggan atau shift) terkirim. Akan dicoba lagi otomatis.",
         "ACTIVE_CASH_SESSION_EXISTS" to "Masih ada shift lain yang terbuka. Akan dicoba lagi setelah shift itu ditutup.",
         "OFFLINE_MANUAL_DISCOUNT_NOT_ALLOWED" to "Diskon manual tidak diizinkan untuk transaksi offline. Perlu dicek pemilik.",
@@ -93,7 +93,7 @@ object CashierSyncErrorFormatter {
         "FORBIDDEN_CASH_SESSION_ROLE" to "Akun ini tidak memiliki izin untuk membuka shift.",
         "RATE_LIMITED" to "Dagara sedang sibuk. Coba lagi sebentar lagi.",
         "TOO_MANY_REQUESTS" to "Dagara sedang sibuk. Coba lagi sebentar lagi.",
-        "INVALID_RECEIPT_NUMBER_FORMAT" to "Nomor nota tidak terbaca. Minta pemilik memeriksa versi aplikasi.",
+        "INVALID_RECEIPT_NUMBER_FORMAT" to "Nomor nota tidak terbaca. Minta pemilik memeriksa apakah aplikasi ini perlu diperbarui.",
         "INVALID_TERMINAL_CODE" to "Kode perangkat tidak dikenal. Hubungi pemilik.",
         "DEVICE_ID_REQUIRED" to "Nomor perangkat tidak terbaca saat mengirim transaksi.",
         "RECEIPT_ISSUED_AT_REQUIRED" to "Waktu penerbitan nomor nota tidak lengkap.",

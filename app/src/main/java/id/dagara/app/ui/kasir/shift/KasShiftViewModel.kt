@@ -236,7 +236,7 @@ internal class KasShiftViewModel(
             }
             is CashEntryResult.Uncertain -> {
                 state.update { it.copy(sheet = null, error = null, uncertain = result.entry) }
-                fail(result.message ?: "Balasannya belum sampai. Periksa lagi sebelum mencatat ulang.")
+                fail(result.message ?: "Belum ada jawaban dari Dagara. Periksa lagi sebelum mencatat ulang.")
             }
             is CashEntryResult.Refused -> {
                 val isDrawerShort = result.code == ApiErrorCodes.CASH_DRAWER_INSUFFICIENT

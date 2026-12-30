@@ -21,13 +21,26 @@ class UserFacingErrorMapperTest {
     @Test
     fun mapsTransportAndTimeoutSeparately() {
         val expected = mapOf(
-            "NETWORK_UNAVAILABLE" to "Tidak ada internet. Nyalakan Wi-Fi atau data, lalu coba lagi.",
-            "CONNECTION_FAILED" to "Dagara belum bisa dihubungi. Periksa internet, lalu coba lagi.",
-            "CONNECT_TIMEOUT" to "Dagara belum bisa dihubungi. Periksa internet, lalu coba lagi.",
+            "NETWORK_UNAVAILABLE" to "Tidak ada internet. Nyalakan internet, lalu coba lagi.",
+            "CONNECTION_FAILED" to "Dagara sedang gangguan. Coba lagi sebentar lagi.",
+            "CONNECT_TIMEOUT" to "Dagara sedang gangguan. Coba lagi sebentar lagi.",
             "CONNECTION_INTERRUPTED" to "Internetnya putus. Periksa internet, lalu coba lagi.",
             "NETWORK_TIMEOUT" to "Internetnya lambat. Coba lagi.",
         )
         expected.forEach { (code, text) -> assertEquals(code, text, UserFacingErrorMapper.message(code = code)) }
+    }
+
+    @Test
+    fun theSentenceFollowsThePhoneNetworkNotTheCode() {
+        val codes = listOf("NETWORK_UNAVAILABLE", "CONNECTION_FAILED", "CONNECT_TIMEOUT")
+        try {
+            UserFacingErrorMapper.phoneHasInternet = { false }
+            codes.forEach { assertEquals(it, "Tidak ada internet. Nyalakan internet, lalu coba lagi.", UserFacingErrorMapper.message(code = it)) }
+            UserFacingErrorMapper.phoneHasInternet = { true }
+            codes.forEach { assertEquals(it, "Dagara sedang gangguan. Coba lagi sebentar lagi.", UserFacingErrorMapper.message(code = it)) }
+        } finally {
+            UserFacingErrorMapper.phoneHasInternet = null
+        }
     }
 
     @Test

@@ -19,6 +19,8 @@ class AppRouteAccessPolicyTest {
         assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.Customers.route, "kasir"))
         assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.Receivables.route, "kasir"))
         assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.ReceivablePayments.route, "kasir"))
+        assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.ReceivableCustomerDetail.createRoute("c1"), "kasir"))
+        assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.ReceivablePaymentForm.createRoute("c1"), "kasir"))
         assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.CashierNotifications.route, "kasir"))
         assertTrue(AppRouteAccessPolicy.isAllowed(AppRoute.CashierCalculator.route, "kasir"))
         assertFalse(AppRouteAccessPolicy.isAllowed("cashier/stock-check", "kasir"))

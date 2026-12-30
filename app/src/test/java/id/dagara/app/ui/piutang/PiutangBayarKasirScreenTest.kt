@@ -1,5 +1,7 @@
 package id.dagara.app.ui.piutang
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -60,6 +62,22 @@ class PiutangBayarKasirScreenTest {
         composeRule.onRoot().captureRoboImage(File("build/roborazzi/kasir_bayar_piutang_$name.png"), roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 
+    @Test fun `tanpa internet hanya satu pesan dan tombol simpan mati`() {
+        show("tanpa_internet", cash.copy(isOnline = false))
+        composeRule.onNodeWithText("Butuh internet").assertIsDisplayed()
+        composeRule.onNodeWithText("Bayar piutang hanya bisa saat ada internet. Nyalakan internet, lalu coba lagi.").assertIsDisplayed()
+        composeRule.onAllNodesWithText("internet", substring = true).assertCountEquals(2)
+        composeRule.onNodeWithTag("piutang-bayar-submit-btn").assertIsNotEnabled()
+    }
+
+    @Test fun `tanpa internet sebelum nota termuat juga memberi tahu yang sama`() {
+        show("tanpa_internet_belum_termuat", cash.copy(isOnline = false, invoices = emptyList(), loadError = "Tidak ada internet. Nyalakan internet, lalu coba lagi."))
+        composeRule.onNodeWithText("Butuh internet").assertIsDisplayed()
+        composeRule.onNodeWithText("Bayar piutang hanya bisa saat ada internet. Nyalakan internet, lalu coba lagi.").assertIsDisplayed()
+        composeRule.onNodeWithText("Nota belum bisa dimuat").assertDoesNotExist()
+        composeRule.onNodeWithText("Periksa jumlah dibayar").assertDoesNotExist()
+    }
+
     @Test fun `periksa riwayat dulu membuka pembayarannya langsung`() {
         var histories = 0
         composeRule.setContent {
@@ -90,7 +108,7 @@ class PiutangBayarKasirScreenTest {
             )
         }
         composeRule.onNodeWithTag("piutang-bayar-submit-btn").assertIsNotEnabled()
-        composeRule.onNodeWithText("Cicilan tunai ditahan karena belum diketahui shift mana yang menerima uangnya.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Cicilan tunai belum bisa disimpan karena belum diketahui shift mana yang menerima uangnya.", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Coba lagi").assertIsDisplayed().performClick()
         assertEquals(1, checked)
     }

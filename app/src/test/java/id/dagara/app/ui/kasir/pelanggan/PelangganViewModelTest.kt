@@ -81,7 +81,7 @@ class PelangganViewModelTest {
     @Test fun `gagal memuat menawarkan coba lagi`() = runTest(dispatcher) {
         server.failure = RepositoryResult.Exception(IOException("putus"))
         val vm = open()
-        assertTrue(vm.state.value.list.error!!.startsWith("Tidak ada internet"))
+        assertTrue(vm.state.value.list.error!!.startsWith("Dagara sedang gangguan"))
         server.failure = null
         vm.retry()
         advanceUntilIdle()

@@ -1,5 +1,6 @@
 package id.dagara.app.ui.produk.form
 
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.ui.produk.harga.ServerIssueField
@@ -16,7 +17,7 @@ internal data class Rejection(
     val action: NoticeAction? = null,
 )
 
-internal const val OFFLINE_REJECTION = "Tidak tersambung ke internet. Isian tetap ada, coba lagi setelah tersambung."
+internal val OFFLINE_REJECTION: String get() = "${UserFacingErrorMapper.unreachableMessage()} Isian tetap ada."
 private const val FORBIDDEN_MESSAGE = "Akun ini tidak boleh mengubah produk."
 private const val FALLBACK_MESSAGE = "Belum bisa disimpan. Coba lagi."
 

@@ -354,7 +354,7 @@ class LocalCheckoutService(
         val session = cashSessionLocalId?.let { database.cashSessionDao().getByLocalId(it) }
         val sessionRef = session?.let(SyncPayloads::sessionRef)
             ?: cashSessionServerId?.takeIf(String::isNotBlank)?.let { SyncEntityRefDto(serverId = it) }
-            ?: throw IllegalStateException("Penjualan tanpa internet harus di dalam shift.")
+            ?: throw IllegalStateException("Buka shift dulu untuk berjualan tanpa internet.")
         val customerRef = customerLocalId?.let { database.customerDao().getByLocalId(it) }?.let(SyncPayloads::customerRef)
             ?: customerServerId?.takeIf(String::isNotBlank)?.let { SyncEntityRefDto(serverId = it) }
         return SyncPayloads.checkout(

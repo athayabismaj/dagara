@@ -164,7 +164,7 @@ class LoginValidatorAndErrorMapperTest {
 
         val offline = LoginValidatorAndErrorMapper.mapFailure(LoginMode.OWNER, ApiErrorCodes.NETWORK_UNAVAILABLE)
         assertTrue(offline.isNetworkError)
-        assertEquals("Tidak ada internet. Nyalakan Wi-Fi atau data, lalu coba lagi.", offline.message)
+        assertEquals("Tidak ada internet. Nyalakan internet, lalu coba lagi.", offline.message)
 
         val suspended = LoginValidatorAndErrorMapper.mapFailure(LoginMode.OWNER, ApiErrorCodes.TENANT_SUSPENDED)
         assertEquals("Usaha ini sedang dinonaktifkan sementara. Hubungi tim Dagara.", suspended.message)

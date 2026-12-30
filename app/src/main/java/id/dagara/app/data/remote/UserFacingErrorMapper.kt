@@ -14,11 +14,19 @@ internal object UserFacingErrorMapper {
     const val UNKNOWN = "Belum berhasil. Coba lagi."
 
     private const val SLOW = "Internetnya lambat. Coba lagi."
-    private const val NO_INTERNET = "Tidak ada internet. Nyalakan Wi-Fi atau data, lalu coba lagi."
-    private const val UNREACHABLE = "Dagara belum bisa dihubungi. Periksa internet, lalu coba lagi."
+    const val NO_INTERNET = "Tidak ada internet. Nyalakan internet, lalu coba lagi."
     private const val DROPPED = "Internetnya putus. Periksa internet, lalu coba lagi."
-    private const val TROUBLE = "Dagara sedang gangguan. Coba lagi sebentar lagi."
+    const val TROUBLE = "Dagara sedang gangguan. Coba lagi sebentar lagi."
     private const val CHECK_INPUT = "Belum berhasil. Periksa isianmu, lalu coba lagi."
+
+    /** Status jaringan HP, dipasang saat aplikasi mulai. Tanpa itu, kode galatnya yang menentukan. */
+    @Volatile
+    var phoneHasInternet: (() -> Boolean)? = null
+
+    fun hasInternet(assumed: Boolean = true): Boolean = runCatching { phoneHasInternet?.invoke() }.getOrNull() ?: assumed
+
+    /** Untuk permintaan yang tidak dijawab: HP-nya tanpa internet, atau Dagara yang sedang gangguan. */
+    fun unreachableMessage(assumedInternet: Boolean = true): String = if (hasInternet(assumedInternet)) TROUBLE else NO_INTERNET
 
     fun message(
         httpStatus: Int? = null,
@@ -40,8 +48,8 @@ internal object UserFacingErrorMapper {
 
     private fun transportMessage(code: String): String? = when (code) {
         Code.NETWORK_TIMEOUT -> SLOW
-        Code.NETWORK_UNAVAILABLE -> NO_INTERNET
-        Code.CONNECTION_FAILED, Code.CONNECT_TIMEOUT -> UNREACHABLE
+        Code.NETWORK_UNAVAILABLE -> unreachableMessage(assumedInternet = false)
+        Code.CONNECTION_FAILED, Code.CONNECT_TIMEOUT -> unreachableMessage()
         Code.CONNECTION_INTERRUPTED -> DROPPED
         Code.INVALID_RESPONSE, Code.EMPTY_BODY -> TROUBLE
         else -> null
@@ -121,7 +129,7 @@ internal object UserFacingErrorMapper {
         return if (remaining == 0L) "$minutes menit" else "$minutes menit $remaining detik"
     }
 
-    private val NETWORK_MESSAGES = setOf(SLOW, NO_INTERNET, UNREACHABLE, DROPPED, TROUBLE)
+    private val NETWORK_MESSAGES = setOf(SLOW, NO_INTERNET, DROPPED, TROUBLE)
 
     private val NETWORK_ERROR_CODES = setOf(
         Code.NETWORK_TIMEOUT,

@@ -1,5 +1,6 @@
 package id.dagara.app
 
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import android.app.Application
 import android.os.Build
 import android.os.StrictMode
@@ -25,6 +26,7 @@ class DagaraApplication : Application() {
         enableDebugStrictModeIfApplicable()
         SentryCrashReporter.initIfEnabled(this)
         appContainer = DefaultAppContainer(this)
+        UserFacingErrorMapper.phoneHasInternet = { appContainer.networkMonitor.isOnline() }
         BackendMediaUrlResolver.activeBaseUrlProvider = appContainer.activeServerBaseUrlProvider
         Coil.setImageLoader(
             CoilImageLoaderFactory.create(
@@ -75,5 +77,11 @@ class DagaraApplication : Application() {
                 .penaltyLog()
                 .build()
         )
+    }
+
+    /** Android di HP tidak pernah memanggilnya; Robolectric memanggilnya sesudah tiap test. */
+    override fun onTerminate() {
+        UserFacingErrorMapper.phoneHasInternet = null
+        super.onTerminate()
     }
 }

@@ -94,6 +94,9 @@ data class CashierSyncUiState(
     val isFeedbackError: Boolean = false,
 )
 
+/** Sebabnya sudah tertulis di kartu status, jadi di bawah tombol hanya hasilnya. */
+private const val NOT_SENT = "Belum terkirim."
+
 class CashierSyncViewModel(
     private val repository: CashierSyncRepository,
     private val runner: CashierSyncRunner,
@@ -202,7 +205,7 @@ class CashierSyncViewModel(
             if (!serverReachable) {
                 _uiState.update {
                     it.copy(
-                        feedbackMessage = "Dagara belum bisa dihubungi. Data belum bisa dikirim sekarang.",
+                        feedbackMessage = NOT_SENT,
                         isFeedbackError = true,
                     )
                 }
@@ -228,7 +231,7 @@ class CashierSyncViewModel(
                     _uiState.update {
                         it.copy(
                             isSyncing = latestRunnerRunning,
-                            feedbackMessage = "Dagara belum bisa dihubungi. Data belum bisa dikirim sekarang.",
+                            feedbackMessage = NOT_SENT,
                             isFeedbackError = true,
                         )
                     }
@@ -325,8 +328,9 @@ class CashierSyncViewModel(
             }
 
             SyncRunOutcome.RETRY -> {
-                val reason = summary.reason?.takeIf(String::isNotBlank) ?: "Internet belum stabil."
-                "Belum selesai: ${summary.syncedCount} data terkirim, ${summary.failedCount} gagal. $reason$retryFailedHint" to true
+                // Tanpa jawaban Dagara, sebabnya sudah tertulis di kartu status.
+                val reason = if (!snapshot.isServerOnline) "" else " " + (summary.reason?.takeIf(String::isNotBlank) ?: "Internet belum stabil.")
+                "Belum selesai: ${summary.syncedCount} data terkirim, ${summary.failedCount} gagal.$reason$retryFailedHint" to true
             }
 
             SyncRunOutcome.AUTH_REQUIRED -> {
@@ -344,7 +348,7 @@ class CashierSyncViewModel(
                     ApiErrorCodes.MEMBERSHIP_DISABLED -> "akses akun ini dinonaktifkan pemilik"
                     ApiErrorCodes.PASSWORD_CHANGE_REQUIRED -> "kata sandi harus diganti dulu"
                     ApiErrorCodes.APP_UPDATE_REQUIRED -> "aplikasi wajib diperbarui"
-                    else -> "Dagara meminta menunggu"
+                    else -> "Dagara sedang sibuk"
                 }
                 "Pengiriman berhenti sementara karena $cause. Data tersimpan aman dan terkirim sendiri setelah beres." to true
             }

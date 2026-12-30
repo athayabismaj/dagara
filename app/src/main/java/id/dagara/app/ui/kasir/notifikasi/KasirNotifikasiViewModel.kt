@@ -1,5 +1,6 @@
 package id.dagara.app.ui.kasir.notifikasi
 
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -86,7 +87,7 @@ internal class KasirNotifikasiViewModel(
     private suspend fun showCached() {
         val cached = repository.cachedRestock()
         _state.value = if (cached == null) {
-            KasirNotifikasiUiState(isLoading = false, error = "Tidak ada internet. Nyalakan Wi-Fi atau data, lalu coba lagi.")
+            KasirNotifikasiUiState(isLoading = false, error = UserFacingErrorMapper.unreachableMessage())
         } else {
             KasirNotifikasiUiState(
                 items = cached.data.mapNotNull(ProductCatalogItem::toStokMenipis),

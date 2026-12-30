@@ -1,5 +1,6 @@
 package id.dagara.app.data.payments
 
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.local.database.InMemoryPendingSubmissionStore
 import id.dagara.app.data.local.database.PendingSubmissionStatus
 import id.dagara.app.data.local.database.PendingSubmissionStore
@@ -89,7 +90,10 @@ class DebtPaymentSubmitter<R>(
         val result = when {
             answer is RepositoryResult.Success -> DebtPaymentResult.Saved(answer.data, sent.payment)
             isFirstTry && ServerUnavailabilityClassifier.neverLeftPhone(answer) ->
-                DebtPaymentResult.Refused("Pembayaran belum terkirim. Periksa internet lalu coba lagi.")
+                DebtPaymentResult.Refused(
+                    // Tanpa internet, halaman bayar sudah menulis sebabnya.
+                    if (UserFacingErrorMapper.hasInternet()) "Pembayaran belum terkirim. ${UserFacingErrorMapper.TROUBLE}" else "Pembayaran belum terkirim.",
+                )
             answer !is RepositoryResult.Error || !answer.isDecisive(isFirstTry) -> DebtPaymentResult.Uncertain(sent, answer.noteWhileUncertain())
             answer.hasCode(ApiErrorCodes.CASH_SESSION_CLOSED_TOO_LONG) && sent.payment.cashSessionId != null -> DebtPaymentResult.ShiftClosedTooLong(sent)
             // Kuncinya dicari lebih dulu, jadi jawaban ini juga memastikan kiriman sebelumnya tidak tersimpan.

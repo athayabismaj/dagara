@@ -1,5 +1,6 @@
 package id.dagara.app.ui.produk
 
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -79,7 +80,7 @@ internal class ProdukViewModel(
             _state.value.copy(
                 neverLoaded = _state.value.activeCount == null,
                 loading = false,
-                error = "Tidak tersambung ke internet. Periksa internet, lalu coba lagi.",
+                error = UserFacingErrorMapper.unreachableMessage(),
             )
         } else {
             ProdukSummaryState(

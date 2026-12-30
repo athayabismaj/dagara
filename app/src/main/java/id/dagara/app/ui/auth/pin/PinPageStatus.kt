@@ -76,7 +76,10 @@ internal fun pinErrorMessage(code: String?, message: String): PinPageMessage = w
     code == ApiErrorCodes.INVALID_PIN || code == ApiErrorCodes.VALIDATION_ERROR -> wrongPinMessage(null)
     code in SERVER_DOWN_CODES -> PinPageMessage("Dagara sedang gangguan. Coba lagi sebentar lagi.")
     code?.startsWith("OFFLINE_VERIFIER_") == true -> PinPageMessage(message)
-    UserFacingErrorMapper.isNetworkErrorCode(code) -> PinPageMessage("Tidak ada internet. Coba lagi.")
+    UserFacingErrorMapper.isNetworkErrorCode(code) -> PinPageMessage(
+        // Pendek, supaya judul halaman PIN tidak bergeser di HP kecil.
+        if (UserFacingErrorMapper.hasInternet(assumed = code != ApiErrorCodes.NETWORK_UNAVAILABLE)) UserFacingErrorMapper.TROUBLE else "Tidak ada internet. Coba lagi.",
+    )
     else -> PinPageMessage(message)
 }
 

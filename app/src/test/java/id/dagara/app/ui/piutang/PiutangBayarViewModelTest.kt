@@ -93,7 +93,7 @@ class PiutangBayarViewModelTest {
     }
 
     @Test
-    fun offlineBlocksSubmissionAndShowsMessage() = runTest {
+    fun offlineBlocksSubmissionWithoutASecondMessage() = runTest {
         val repo = FakeBatchRepo()
         val vm = PiutangBayarViewModel(
             customerId = "cust-8",
@@ -107,7 +107,7 @@ class PiutangBayarViewModelTest {
         vm.submit()
         advanceUntilIdle()
         assertTrue(repo.batchCommands.isEmpty())
-        assertTrue(vm.uiState.value.submitError.orEmpty().contains("butuh internet"))
+        assertNull(vm.uiState.value.submitError)
     }
 
     @Test

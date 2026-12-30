@@ -318,12 +318,8 @@ class PiutangBayarViewModel(
     fun submit(onSuccess: (ReceivablePaymentReceipt) -> Unit = {}) {
         val current = _uiState.value
         if (current.isSubmitting || current.isRecorded || current.needsShiftChoice) return
-        if (!current.isOnline) {
-            _uiState.update {
-                it.copy(submitError = "Bayar piutang butuh internet. Sambungkan dulu, lalu coba lagi.")
-            }
-            return
-        }
+        // Tombolnya sudah mati dan sebabnya tertulis di layar.
+        if (!current.isOnline) return
         val err = current.validationError
         if (err != null) {
             _uiState.update { it.copy(submitError = err) }

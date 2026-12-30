@@ -1,5 +1,6 @@
 package id.dagara.app.data.sync
 
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.SyncQueueEntity
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
@@ -100,12 +101,12 @@ class SyncManager(
         val activeUserId = sessionManager.resolveOwnerUserId()
             ?: return skipped(null, includeFailed, SyncRunOutcome.AUTH_REQUIRED, LOGIN_AGAIN) { SyncResult.AuthRequired(it) }
         if (!networkMonitor.isOnline()) {
-            return skipped(activeUserId, includeFailed, SyncRunOutcome.RETRY, "Perangkat sedang offline.") { SyncResult.Retry(it) }
+            return skipped(activeUserId, includeFailed, SyncRunOutcome.RETRY, UserFacingErrorMapper.NO_INTERNET) { SyncResult.Retry(it) }
         }
         val needsClockCalibration = trustedOfflineClock != null && !trustedOfflineClock.hasValidAnchor()
         val forceHealthRefresh = backendHealthMonitor.status.value == BackendStatus.UNREACHABLE || needsClockCalibration
         if (backendHealthMonitor.refresh(force = forceHealthRefresh) != BackendStatus.CONNECTED) {
-            return skipped(activeUserId, includeFailed, SyncRunOutcome.RETRY, "Dagara belum bisa dihubungi.") { SyncResult.Retry(it) }
+            return skipped(activeUserId, includeFailed, SyncRunOutcome.RETRY, UserFacingErrorMapper.TROUBLE) { SyncResult.Retry(it) }
         }
 
         return runSuspendCatching {

@@ -254,7 +254,7 @@ private fun PaymentNotice(state: CheckoutUiState, onEditCart: () -> Unit, colors
     when {
         state.hasAmbiguousCheckout -> InfoCard(
             title = "Pembayaran belum pasti",
-            message = "Balasannya belum sampai, jadi belum tentu tersimpan. Jangan terima pembayaran lagi. Periksa dulu, atau tahan " +
+            message = "Belum ada jawaban dari Dagara, jadi belum tentu tersimpan. Jangan terima pembayaran lagi. Periksa dulu, atau tahan " +
                 "pesanan ini supaya bisa melayani pembeli lain.",
             testTag = "bayar-belum-pasti",
             colors = colors,

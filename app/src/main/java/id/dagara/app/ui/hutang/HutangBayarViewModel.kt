@@ -305,12 +305,8 @@ class HutangBayarViewModel(
     fun submit(onSuccess: (BatchSupplierPaymentReceipt) -> Unit = {}) {
         val current = _uiState.value
         if (current.isSubmitting) return
-        if (!current.isOnline) {
-            _uiState.update {
-                it.copy(submitError = "Bayar hutang butuh internet. Sambungkan dulu, lalu coba lagi.")
-            }
-            return
-        }
+        // Tombolnya sudah mati dan sebabnya tertulis di layar.
+        if (!current.isOnline) return
         val err = current.validationError
         if (err != null) {
             _uiState.update { it.copy(submitError = err) }

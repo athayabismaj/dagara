@@ -1,5 +1,6 @@
 package id.dagara.app.ui.sync
 
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -115,9 +116,9 @@ private fun SyncStatusCard(
         if (!state.isServerOnline) {
             SettingsWarning(
                 text = if (state.isInternetOnline) {
-                    "Dagara belum bisa dihubungi. Data tersimpan aman di HP ini dan terkirim sendiri setelah tersambung."
+                    "${UserFacingErrorMapper.TROUBLE} Data tersimpan aman di HP ini dan terkirim sendiri."
                 } else {
-                    "HP ini sedang offline. Data tersimpan aman di HP ini dan terkirim sendiri setelah tersambung."
+                    "${UserFacingErrorMapper.NO_INTERNET} Data tersimpan aman di HP ini dan terkirim sendiri."
                 },
                 colors = colors,
             )

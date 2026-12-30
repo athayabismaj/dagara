@@ -1,5 +1,6 @@
 package id.dagara.app.ui.kasir.shared
 
+import id.dagara.app.data.remote.UserFacingErrorMapper
 import androidx.compose.runtime.Immutable
 import id.dagara.app.data.remote.ServerUnavailabilityClassifier
 import id.dagara.app.data.repository.RepositoryResult
@@ -120,5 +121,5 @@ internal class PagedLoader<T>(
     }
 }
 
-internal const val NO_CONNECTION_MESSAGE = "Tidak ada internet. Nyalakan Wi-Fi atau data, lalu coba lagi."
+internal val NO_CONNECTION_MESSAGE: String get() = UserFacingErrorMapper.unreachableMessage()
 internal const val SEARCH_DELAY_MILLIS = 350L

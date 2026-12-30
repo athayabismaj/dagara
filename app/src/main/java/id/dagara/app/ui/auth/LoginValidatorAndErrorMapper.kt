@@ -126,7 +126,7 @@ internal object LoginValidatorAndErrorMapper {
             }
 
             ApiErrorCodes.NETWORK_UNAVAILABLE -> MappedLoginFailure(
-                message = "Tidak ada internet. Nyalakan Wi-Fi atau data, lalu coba lagi.",
+                message = UserFacingErrorMapper.message(code = ApiErrorCodes.NETWORK_UNAVAILABLE),
                 isNetworkError = true,
             )
 
@@ -137,7 +137,7 @@ internal object LoginValidatorAndErrorMapper {
 
             ApiErrorCodes.CONNECT_TIMEOUT,
             ApiErrorCodes.CONNECTION_FAILED -> MappedLoginFailure(
-                message = "Dagara belum bisa dihubungi. Periksa internet, lalu coba lagi.",
+                message = UserFacingErrorMapper.message(code = ApiErrorCodes.CONNECTION_FAILED),
                 isNetworkError = true,
             )
 

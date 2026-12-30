@@ -373,7 +373,7 @@ class CashierSyncRepository(
                 val direction = if (skewMillis >= 0L) "lebih cepat" else "lebih lambat"
                 CashierClockWarning(
                     kind = CashierClockWarningKind.DEVICE_CLOCK_SKEWED,
-                    message = "Jam HP ini $direction $diffMinutes menit. Data offline tetap dicatat dengan jam yang benar. Sesuaikan jam HP ini.",
+                    message = "Jam HP ini $direction $diffMinutes menit. Yang dicatat tanpa internet tetap memakai jam yang benar. Betulkan jam HP ini.",
                 )
             }
             TrustedClockStatus.UNCALIBRATED_AFTER_REBOOT -> CashierClockWarning(

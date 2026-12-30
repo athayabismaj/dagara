@@ -120,7 +120,7 @@ internal fun EstimateNotice(session: CashSession, hasMatchingFailed: Boolean, zo
         ShiftNotice(
             StatusSinkronIcons.CloudOff,
             if (hasMatchingFailed) "Belum bisa dicocokkan" else ShiftSlipFormatter.MATCHING,
-            if (hasMatchingFailed) "Ada data yang belum pasti sudah terkirim. Nyalakan internet, lalu coba lagi." else "Memastikan data mana yang sudah masuk server, supaya tidak dihitung dua kali.",
+            if (hasMatchingFailed) "Ada catatan yang belum pasti terkirim. Nyalakan internet, lalu coba lagi." else "Memastikan data mana yang sudah masuk server, supaya tidak dihitung dua kali.",
             "kas-shift-mencocokkan",
             colors,
             actionLabel = "Coba lagi".takeIf { hasMatchingFailed && onReload != null },
