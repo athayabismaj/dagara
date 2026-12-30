@@ -384,6 +384,10 @@ Ditunda ke fase terpisah karena menyangkut kas, versi stok, dan hasil pembayaran
     penguncian menulis satu baris alasan (`LockReason`). Bila tidak ada baris baru, layarnya tidak terkunci dan hanya terlihat sekejap.
   - `KasirLockHost.kt` membuat ulang jendela kunci kasir 250 ms setelah kehilangan fokus, misalnya saat panel notifikasi ditarik. Sesinya
     tidak berubah dan isian PIN tetap ada; sengaja tidak diubah.
+- [INFO] Layar kosong sepulang dari aplikasi lain sampai disentuh (HP Xiaomi, Android 12): diperbaiki di `fix/pin-kembali`. Penyebabnya
+  MIUI tidak menjadwalkan frame yang dipesan sebelum jendela punya permukaan (`persist.sys.disable_bganimate`), jadi penutup kunci yang
+  sudah dilepas tidak tergambar ulang. Sudah ada sebelum redesain PIN; terbukti di HP dengan versi `dea05d4d`.
+  `ui/components/window/FrameAfterReturn.kt` memesan satu frame lagi, dan `FrameAfterReturnTest` meniru penjadwal MIUI.
 - [RENDAH] Sentuhan di menu kecil (`DropdownMenu`, `Popup`) tidak dihitung sebagai aktivitas. Ketukan yang membuka menunya dihitung.
 - [SEDANG] Hitungan PIN salah online dan offline terpisah: server dan HP masing-masing menghitung sendiri, jadi jatah percobaan orang yang
   berpindah online dan offline lebih banyak. Perlu keputusan bersama backend.

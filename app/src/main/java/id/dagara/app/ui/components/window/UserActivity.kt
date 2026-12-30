@@ -30,10 +30,13 @@ private val LocalOnUserActivity = staticCompositionLocalOf<(() -> Unit)?> { null
 
 /**
  * Seperti `setContent`, tetapi [onUserActivity] juga dipanggil untuk yang tidak lewat jendela utama: ketikan dari papan ketik HP,
- * serta sentuhan di dialog dan lembar yang memakai [CountActivityInThisWindow].
+ * serta sentuhan di dialog dan lembar yang memakai [CountActivityInThisWindow]. Isinya juga dijamin tergambar lagi setiap kali
+ * aplikasi kembali ke depan, lihat [drawAgainAfterReturn].
  */
-internal fun ComponentActivity.setContentCountingActivity(onUserActivity: () -> Unit, content: @Composable () -> Unit) =
+internal fun ComponentActivity.setAppContent(onUserActivity: () -> Unit, content: @Composable () -> Unit) {
+    drawAgainAfterReturn()
     setContent { CountUserActivity(onUserActivity, content) }
+}
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable

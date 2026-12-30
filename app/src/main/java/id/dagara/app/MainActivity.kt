@@ -64,7 +64,7 @@ import id.dagara.app.navigation.shouldCoverContent
 import id.dagara.app.navigation.resolveStartDestination
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.dashboard.isOwnerPersona
-import id.dagara.app.ui.components.window.setContentCountingActivity
+import id.dagara.app.ui.components.window.setAppContent
 import id.dagara.app.ui.datastop.DataStopRoute
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.LocalDagaraColors
@@ -175,7 +175,7 @@ class MainActivity : FragmentActivity() {
             wasLocked = savedInstanceState?.getBoolean(STATE_LOCKED) == true,
         )
         openRestock.value = savedInstanceState?.getBoolean(STATE_OPEN_RESTOCK) ?: intent.consumeOpenRestock()
-        setContentCountingActivity(::recordUserActivityIfUnlocked) {
+        setAppContent(::recordUserActivityIfUnlocked) {
             DagaraTheme {
                 val isDarkCapableRoute = remember { mutableStateOf(false) }
                 val dagaraColors = LocalDagaraColors.current
