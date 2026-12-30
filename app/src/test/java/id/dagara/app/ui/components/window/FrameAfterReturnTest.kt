@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -21,7 +22,16 @@ import id.dagara.app.navigation.AppRoute
 import id.dagara.app.navigation.LockCover
 import id.dagara.app.navigation.ResumeLockCheck
 import id.dagara.app.navigation.shouldCoverContent
+import id.dagara.app.ui.components.notifications.Notif
+import id.dagara.app.ui.components.notifications.NotifAnchor
+import id.dagara.app.ui.components.notifications.NotifCenter
+import id.dagara.app.ui.components.notifications.NotifHost
+import id.dagara.app.ui.components.notifications.NotifKind
+import java.time.Duration
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +45,8 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowChoreographer
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowPausedChoreographer
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
@@ -42,9 +54,18 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
 /**
  * Di MIUI, layar tetap tertutup sepulang dari aplikasi lain sampai disentuh, padahal pemeriksaan kuncinya sudah selesai.
  * Tidak ada sentuhan di test ini, dan yang dipakai adalah penjadwal gambar Compose yang sebenarnya.
+ *
+ * Penjadwal itu dibuat sekali per ruang Robolectric dan membawa tiruan milik test yang lebih dulu jalan, jadi [ChoreographerMiui]
+ * hanya terpasang bila test ini yang pertama. Paket di `instrumentedPackages` memang tidak ada: gunanya membuat setelannya berbeda,
+ * sehingga test ini mendapat ruang dan penjadwal sendiri, apa pun urutannya, dan tiruannya tidak terbawa ke test lain.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ChoreographerMiui::class])
+@Config(
+    sdk = [34],
+    application = Application::class,
+    shadows = [ChoreographerMiui::class],
+    instrumentedPackages = ["id.dagara.app.ruang.miui"],
+)
 class FrameAfterReturnTest {
     private val periksa = ResumeLockCheck()
     private var harusPin by mutableStateOf(false)
@@ -54,6 +75,9 @@ class FrameAfterReturnTest {
     private var tertutup = false
     private var pernahTerbuka = false
     private var tulisanTampil = ""
+
+    private val lingkup = MainScope()
+    private val notif = NotifCenter(lingkup)
 
     private lateinit var aplikasi: ActivityController<ComponentActivity>
 
@@ -65,6 +89,7 @@ class FrameAfterReturnTest {
         tungguGambar()
         aplikasi.pause().stop().destroy()
         tungguGambar()
+        lingkup.cancel()
     }
 
     @Test
@@ -145,6 +170,61 @@ class FrameAfterReturnTest {
         }
     }
 
+    @Test
+    fun `pop up yang baru muncul saat ditinggalkan tidak menahan gambar`() {
+        buka()
+        // Per gambar seperti di HP; bawaannya animasi langsung diputar sampai habis.
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        notif.show(Notif(NotifKind.TERTAHAN, "Stok habis"))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+        val jendela = ShadowDialog.getLatestDialog()
+        assertTrue("Masih bergerak masuk", jendela.isShowing && jendela.window!!.decorView.alpha < 1f)
+
+        pergi()
+        kembali()
+        periksa.finish()
+        tungguGambar()
+
+        assertFalse(tertutup)
+        assertTrue(jendela.isShowing)
+        assertEquals(1f, jendela.window!!.decorView.alpha)
+    }
+
+    @Test
+    fun `pop up yang muncul selagi ditinggalkan tampil sendiri sepulangnya`() {
+        buka()
+        pergi()
+        notif.show(Notif(NotifKind.TERTAHAN, "Stok habis"))
+
+        kembali()
+        periksa.finish()
+        tungguGambar()
+
+        assertFalse(tertutup)
+        val jendela = ShadowDialog.getLatestDialog()
+        assertTrue(jendela.isShowing)
+        assertEquals(1f, jendela.window!!.decorView.alpha)
+    }
+
+    @Test
+    fun `pop up yang habis waktunya selagi ditinggalkan sudah hilang sepulangnya dan halamannya tampil`() {
+        buka()
+        notif.show(Notif(NotifKind.INFO, "Tersalin"))
+        tungguGambar()
+        val jendela = ShadowDialog.getLatestDialog()
+        assertTrue(jendela.isShowing)
+
+        pergi()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
+        kembali()
+        periksa.finish()
+        tungguGambar()
+
+        assertFalse(tertutup)
+        assertFalse(jendela.isShowing)
+    }
+
     private fun buka() {
         aplikasi = Robolectric.buildActivity(ComponentActivity::class.java).create()
         aplikasi.get().setAppContent({}) {
@@ -152,6 +232,7 @@ class FrameAfterReturnTest {
             // Seperti halaman aslinya: ada yang mulai bergerak tepat saat aplikasi kembali, sebelum permukaan jendelanya ada.
             val keadaan by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
             val gerak by animateFloatAsState(if (keadaan.isAtLeast(Lifecycle.State.STARTED)) 1f else 0f)
+            NotifHost(notif, remember { NotifAnchor() })
             Box {
                 Text(tulisan, Modifier.graphicsLayer { alpha = gerak })
                 LockCover(visible = tutup)
@@ -193,7 +274,7 @@ class FrameAfterReturnTest {
         )
     }
 
-    private fun tungguGambar() = shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(500))
+    private fun tungguGambar() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
 }
 
 /**
