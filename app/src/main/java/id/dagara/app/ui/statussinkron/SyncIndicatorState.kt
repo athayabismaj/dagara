@@ -26,7 +26,7 @@ data class SyncQueueSignal(
     val retryingPending: Int = 0,
     /** FAILED: tidak dicoba ulang otomatis, ikut terkirim lewat "Coba lagi". */
     val failed: Int = 0,
-    /** CONFLICT: tidak dikirim ulang oleh "Coba lagi", diselesaikan di halaman Sinkronisasi. */
+    /** CONFLICT: tidak dikirim ulang oleh "Coba lagi", diselesaikan di halaman Pengiriman data. */
     val conflict: Int = 0,
 ) {
     /** Perubahan yang belum terkirim. IN_REVIEW tidak dihitung: sudah diterima server, menunggu tinjauan. */
@@ -67,7 +67,7 @@ data class SyncIndicatorState(
     val autoRetrying: Boolean = false,
     /** Ada perubahan yang ikut terkirim lewat "Coba lagi" (PENDING atau FAILED). */
     val canRetry: Boolean = false,
-    /** Jumlah CONFLICT: "Coba lagi" tidak menyelesaikannya, tampilkan tautan ke Sinkronisasi. */
+    /** Jumlah CONFLICT: "Coba lagi" tidak menyelesaikannya, tampilkan tautan ke Pengiriman data. */
     val conflict: Int = 0,
 ) {
     val sent: Int get() = (total - unsent).coerceAtLeast(0)

@@ -176,7 +176,7 @@ internal fun AdminDestination.backofficePageTitle(): String? = when (this) {
     AdminDestination.OperationalAudit -> "Riwayat aktivitas"
     AdminDestination.ActiveSessions -> "Sesi login aktif"
     AdminDestination.UserManagement -> "Pengguna & akses"
-    AdminDestination.SyncCenter -> "Sinkronisasi"
+    AdminDestination.SyncCenter -> "Pengiriman data"
     AdminDestination.SyncReviews -> "Perlu ditinjau"
     AdminDestination.Settings -> "Pengaturan aplikasi"
     AdminDestination.StoreSettings -> "Identitas toko"

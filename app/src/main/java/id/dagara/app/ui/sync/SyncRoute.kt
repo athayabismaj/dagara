@@ -20,7 +20,7 @@ import id.dagara.app.ui.settings.pages.SettingsPageHost
 import id.dagara.app.ui.theme.rememberDagaraColors
 import kotlinx.coroutines.delay
 
-/** Halaman Sinkronisasi untuk kedua peran: data di HP ini milik akun yang sedang masuk. */
+/** Halaman Pengiriman data untuk kedua peran: data di HP ini milik akun yang sedang masuk. */
 @Composable
 internal fun SyncRoute(
     host: SettingsPageHost,
@@ -58,7 +58,7 @@ internal fun SyncRoute(
         }
     }
 
-    host.Frame("Sinkronisasi", colors) {
+    host.Frame("Pengiriman data", colors) {
         SyncPageContent(
             state = state,
             colors = colors,

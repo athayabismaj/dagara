@@ -60,7 +60,7 @@ internal data class KasirSidebarSignals(
 
 internal val LocalKasirSidebarSignals = staticCompositionLocalOf { KasirSidebarSignals() }
 
-/** Status sinkron HP ini untuk baris Sinkronisasi di Pengaturan. */
+/** Status sinkron HP ini untuk baris Pengiriman data di Pengaturan. */
 @Immutable
 internal data class KasirSyncNotice(
     val message: String = "",
@@ -176,6 +176,6 @@ private fun syncSubtitle(
     return when {
         synced -> "Semua data terkirim"
         !offlineStatus.isInternetOnline -> "Menunggu internet"
-        else -> "Status sinkronisasi aktif"
+        else -> "Pengiriman data aktif"
     }
 }

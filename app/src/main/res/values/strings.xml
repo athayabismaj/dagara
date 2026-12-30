@@ -17,7 +17,7 @@
     <string name="owner_menu_store_settings">Identitas toko</string>
     <string name="owner_menu_device_settings">Perangkat &amp; struk</string>
     <string name="owner_menu_receipt_settings">Tampilan struk</string>
-    <string name="owner_menu_sync">Sinkronisasi</string>
+    <string name="owner_menu_sync">Pengiriman data</string>
     <string name="owner_menu_activity">Riwayat aktivitas</string>
 
     <!-- Account -->

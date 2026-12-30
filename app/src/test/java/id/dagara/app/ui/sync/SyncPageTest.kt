@@ -60,7 +60,7 @@ class SyncPageTest {
     ) {
         composeRule.setContent {
             CompositionLocalProvider(LocalDagaraColors provides colors) {
-                SettingsPageFrame("Sinkronisasi", sidebar = null, colors = colors, onBack = {}) {
+                SettingsPageFrame("Pengiriman data", sidebar = null, colors = colors, onBack = {}) {
                     SyncPageContent(state, colors, { sends++ }, {}, { shared += it }, { _, _ -> }, openReviews.takeIf { isOwner })
                 }
             }
@@ -82,6 +82,19 @@ class SyncPageTest {
         assertEquals(1, sends)
         composeRule.onNodeWithTag("sync-share-queue-1").performScrollTo().performClick()
         assertEquals("queue-1", shared.single().id)
+    }
+
+    @Test
+    fun problemsAreExplainedWithoutTheirCode() {
+        val refused = previewSyncState.items.first().copy(
+            id = "queue-9", status = CashierSyncItemStatus.WAITING_OWNER, errorCode = "OFFLINE_STOCK_INSUFFICIENT",
+            failureReason = "Stok tercatat tidak cukup. Menunggu keputusan pemilik.",
+        )
+        show(previewSyncState.copy(items = listOf(refused)))
+        composeRule.onNodeWithText("Stok tercatat tidak cukup.", substring = true).performScrollTo().assertIsDisplayed()
+        listOf("OFFLINE_", "Kode masalah", "kalibrasi").forEach {
+            composeRule.onAllNodesWithText(it, substring = true, ignoreCase = true).assertCountEquals(0)
+        }
     }
 
     @Test

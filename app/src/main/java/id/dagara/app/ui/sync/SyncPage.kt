@@ -152,8 +152,6 @@ private fun SyncStatusCard(
                 colors,
             )
         }
-        // Hanya terisi di build debug.
-        state.debugClockInfo?.let { SettingsHint(it, colors, Modifier.testTag("sync-debug-clock")) }
     }
 }
 
@@ -170,7 +168,7 @@ internal fun OtherUserUncertain.explain(): String {
     val who = userName ?: "Akun lain"
     val login = userName ?: "pemilik akunnya"
     val age = if (count == 1) "sudah $oldestAgeDays hari" else "yang terlama sudah $oldestAgeDays hari"
-    return "$who punya $count catatan belum pasti di HP ini, $age. Minta $login masuk di HP ini, buka Sinkronisasi, " +
+    return "$who punya $count catatan belum pasti di HP ini, $age. Minta $login masuk di HP ini, buka Pengiriman data, " +
         "lalu ikuti petunjuk Periksa lagi."
 }
 
@@ -198,7 +196,6 @@ private fun SyncItemRow(
                 formatSyncTime(item.createdAtMillis),
                 "sudah ${item.ageDays} hari".takeIf { item.ageDays > 0 },
                 item.documentNumber?.takeIf { it.isNotBlank() && it !in item.summary },
-                item.errorCode?.takeIf(String::isNotBlank)?.let { "Kode masalah $it" },
             ).joinToString(" · "),
             colors = colors,
         )
@@ -323,7 +320,7 @@ internal val previewSyncState = CashierSyncUiState(
 private fun SyncPagePreview() {
     DagaraTheme {
         val colors = rememberDagaraColors()
-        SettingsPageFrame(title = "Sinkronisasi", sidebar = null, colors = colors, onBack = {}) {
+        SettingsPageFrame(title = "Pengiriman data", sidebar = null, colors = colors, onBack = {}) {
             SyncPageContent(previewSyncState, colors, {}, {}, {}, { _, _ -> }, null)
         }
     }

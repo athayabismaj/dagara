@@ -77,7 +77,7 @@ internal class HalamanBersamaPemilikScreenshotTest(private val ukuran: String, p
     }
 
     @Test
-    fun sinkronisasi() = capture("sinkronisasi", "Sinkronisasi") {
+    fun sinkronisasi() = capture("sinkronisasi", "Pengiriman data") {
         SyncPageContent(previewSyncState, colors, {}, {}, {}, { _, _ -> }, {})
     }
 

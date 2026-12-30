@@ -46,7 +46,7 @@ internal enum class KasirPengaturanItem(val group: String, val title: String, va
     PENAWARAN("Operasional", "Penawaran (RAB)", "Penawaran harga yang disimpan", AppRoute.Quotations),
     PRINTER("Operasional", "Perangkat & printer", "Printer, pemindai, dan kunci otomatis", AppRoute.CashierSettings),
     PROFIL("Akun", "Profil", "Kata sandi dan PIN", AppRoute.CashierProfile),
-    SINKRONISASI("Aplikasi", "Sinkronisasi", "Kirim dan terima data", AppRoute.CashierSync),
+    SINKRONISASI("Aplikasi", "Pengiriman data", "Kirim dan terima data", AppRoute.CashierSync),
     BANTUAN("Aplikasi", "Bantuan & tentang", "Salin info aplikasi dan versi", AppRoute.Help),
     ;
 

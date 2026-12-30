@@ -149,7 +149,7 @@ internal fun StripSampleScreenContent(screen: StripSampleScreen, isTablet: Boole
         }
         StripSampleScreen.SINKRONISASI -> {
             val colors = rememberDagaraColors()
-            SettingsPageFrame(title = "Sinkronisasi", sidebar = null, colors = colors, onBack = {}) {
+            SettingsPageFrame(title = "Pengiriman data", sidebar = null, colors = colors, onBack = {}) {
                 SyncPageContent(previewSyncState, colors, {}, {}, {}, { _, _ -> }, null)
             }
         }

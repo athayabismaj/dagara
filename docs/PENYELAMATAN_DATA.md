@@ -76,7 +76,7 @@ dari server. Yang belum terkirim, transaksi diparkir, dan catatan belum pasti ha
 
 Sebelum HP lama direset, dijual, atau aplikasinya dihapus:
 
-1. Setiap akun yang pernah dipakai di HP lama masuk, lalu buka Sinkronisasi sampai tertulis "Semua data sudah terkirim".
+1. Setiap akun yang pernah dipakai di HP lama masuk, lalu buka Pengiriman data sampai tertulis "Semua data sudah terkirim".
 2. Selesaikan atau hapus transaksi diparkir, tuntaskan yang "Belum pasti tersimpan" lewat "Periksa lagi", lalu tutup shift.
 3. Pasang aplikasi di HP baru, masuk, dan daftarkan HP itu sebagai perangkat kasir. Identitas perangkat ikut HP-nya, jadi
    HP baru selalu dianggap perangkat lain.
