@@ -210,11 +210,10 @@ class KunciBertahanTest {
         val pin: PinUnlockService,
         private val isOwner: Boolean,
     ) {
-        /** Kasir mengunci lewat papan PIN di atas halaman; pemilik lewat halaman PIN. */
+        /** Sesinya terkunci lebih dulu; untuk kasir, papan PIN lalu tampil di atas halaman. */
         fun kunci() {
-            if (isOwner) {
-                session.lockForResume()
-            } else {
+            session.lockForResume()
+            if (!isOwner) {
                 val scope = CoroutineScope(Dispatchers.Unconfined)
                 QuickPinLockController(scope = scope, pinUnlockService = pin).lockScreen()
                 scope.cancel()

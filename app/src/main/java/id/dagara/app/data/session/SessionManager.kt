@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import id.dagara.app.BuildConfig
 import id.dagara.app.data.remote.TenantOption
+import java.io.IOException
 import java.security.KeyStore
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.crypto.Cipher
@@ -327,7 +328,7 @@ class SharedPreferencesTokenStore(
         if (locked == isScreenLocked()) return
         val editor = preferences.edit()
         if (locked) editor.putBoolean(SCREEN_LOCKED_KEY, true) else editor.remove(SCREEN_LOCKED_KEY)
-        editor.commit()
+        if (!editor.commit()) LockLog.failure("Menyimpan tanda terkunci", IOException())
     }
 
     override fun readOpenedMarker(): String? = preferences.getString(OPENED_MARKER_KEY, null)
@@ -470,7 +471,14 @@ class SessionManager(
 
     @Volatile
     private var remoteLogout: ((accessToken: String, refreshToken: String?) -> Unit)? = null
+    private val lockMonitor = Any()
+
+    @Volatile
     private var requiresPinUnlock = hasAccessToken()
+
+    /** Bertambah setiap status kunci ditetapkan, jadi pemeriksaan yang terlambat selesai tahu jawabannya sudah basi. */
+    private var lockChanges = 0L
+    private var isLockLogged = false
     private val sessionClearedListeners = CopyOnWriteArrayList<() -> Unit>()
     private val beforeSessionClearedListeners = CopyOnWriteArrayList<() -> Unit>()
     private val _activeUserIdFlow = MutableStateFlow(resolveOwnerUserId())
@@ -517,8 +525,12 @@ class SessionManager(
         tokenStore.saveAccessToken(token)
     }
 
-    /** Masuk dengan akun termasuk membuka aplikasi dari awal, jadi PIN tetap diminta kecuali [requirePin] dimatikan. */
+    /**
+     * Masuk dengan akun termasuk membuka aplikasi dari awal, jadi PIN tetap diminta kecuali [requirePin] dimatikan. Layar yang
+     * sedang terkunci tidak pernah terbuka lewat sini: hanya PIN atau sidik jari yang membukanya.
+     */
     fun saveAuthenticatedSession(token: String, refreshToken: String, user: SessionUser, requirePin: Boolean = true) {
+        val hadSession = hasAccessToken()
         val previousIdentity = resolveSessionIdentity(tokenStore.readSessionUser())
         val nextIdentity = resolveSessionIdentity(user)
         if (previousIdentity != null && nextIdentity != null && previousIdentity != nextIdentity) {
@@ -527,13 +539,12 @@ class SessionManager(
         }
         tokenStore.saveTokens(token, refreshToken)
         tokenStore.saveSessionUser(user)
-        tokenStore.saveScreenLocked(requirePin)
         _activeSessionFlow.value = tokenStore.readSessionUser() ?: user
         _activeUserIdFlow.value = nextIdentity
-        val previousPinLock = requiresPinUnlock
-        requiresPinUnlock = requirePin
-        _pinUnlockRequiredFlow.value = requirePin
-        logPinStateTransition(source = "login", previous = previousPinLock, next = requirePin)
+        synchronized(lockMonitor) {
+            val isLocked = requirePin || (hadSession && requiresPinUnlock)
+            setLockState(LockReason.SIGNED_IN.takeIf { isLocked }, source = "login")
+        }
     }
 
     fun updateTokens(accessToken: String, refreshToken: String) {
@@ -583,58 +594,78 @@ class SessionManager(
         return current == tokenStore.readOpenedMarker()
     }
 
-    /** Mengingat bahwa layar dikunci, supaya tetap terkunci bila aplikasi mati sebelum PIN dimasukkan. */
-    fun rememberScreenLock() {
-        if (hasAccessToken()) tokenStore.saveScreenLocked(true)
+    /** Status kuncinya sudah pernah ditetapkan sejak aplikasi hidup, dan hasilnya terkunci. */
+    internal fun isLockedInThisProcess(): Boolean = synchronized(lockMonitor) { lockChanges > 0L && requiresPinUnlock() }
+
+    /**
+     * Mengingat bahwa layar dikunci, supaya tetap terkunci bila aplikasi mati sebelum PIN dimasukkan. Layar kunci bisa baru selesai
+     * tampil setelah PIN diterima; tandanya tidak ditulis lagi, karena akan meminta PIN tanpa sebab di kemudian waktu.
+     */
+    fun rememberScreenLock() = synchronized(lockMonitor) {
+        if (requiresPinUnlock()) tokenStore.saveScreenLocked(true)
     }
 
-    fun lockForResume() {
-        if (hasAccessToken()) {
-            tokenStore.saveScreenLocked(true)
-            val previous = requiresPinUnlock
-            requiresPinUnlock = true
-            _pinUnlockRequiredFlow.value = true
-            logPinStateTransition(source = "lockForResume", previous = previous, next = true)
-        }
+    fun lockForResume(reason: LockReason = LockReason.OTHER) = synchronized(lockMonitor) {
+        if (hasAccessToken()) setLockState(reason, source = "lockForResume")
     }
 
-    fun markPinUnlocked() {
+    fun markPinUnlocked() = synchronized(lockMonitor) {
         if (hasAccessToken()) {
             currentOpenedMarker?.let(tokenStore::saveOpenedMarker)
-            tokenStore.saveScreenLocked(false)
-            val previous = requiresPinUnlock
-            requiresPinUnlock = false
-            _pinUnlockRequiredFlow.value = false
-            logPinStateTransition(source = "markPinUnlocked", previous = previous, next = false)
+            setLockState(null, source = "markPinUnlocked")
         }
     }
 
-    fun setPinUnlockRequired(required: Boolean) {
-        val previous = requiresPinUnlock
-        val effective = hasAccessToken() && required
-        tokenStore.saveScreenLocked(effective)
-        requiresPinUnlock = effective
-        _pinUnlockRequiredFlow.value = effective
-        if (previous != effective || effective) {
-            logPinStateTransition(source = "setPinUnlockRequired", previous = previous, next = effective)
-        }
+    /** Dipanggil sebelum memeriksa apakah aplikasi harus terkunci; hasilnya diserahkan ke [finishLockCheck]. */
+    internal fun beginLockCheck(): Long = synchronized(lockMonitor) { lockChanges }
+
+    /**
+     * Menerapkan hasil pemeriksaan: [reason] terisi berarti terkunci, `null` berarti terbuka. Bila status kuncinya sudah berubah
+     * sejak [startedAt], hasilnya dibuang: PIN yang baru diterima tidak terkunci lagi, dan layar yang baru dikunci tidak terbuka.
+     */
+    internal fun finishLockCheck(startedAt: Long, reason: LockReason?): Boolean = synchronized(lockMonitor) {
+        val isAlreadyOpen = reason == null && hasAccessToken() && !requiresPinUnlock
+        // Yang memang sudah terbuka bukan perubahan, jadi tidak membuang pemeriksaan lain yang hasilnya terkunci.
+        if (lockChanges == startedAt && !isAlreadyOpen) setLockState(reason.takeIf { hasAccessToken() }, source = "lockCheck")
+        requiresPinUnlock()
     }
 
     fun requiresPinUnlock(): Boolean {
         return hasAccessToken() && requiresPinUnlock
     }
 
-    fun clearSession() {
+    fun clearSession(reason: LockReason = LockReason.SESSION_ENDED) {
         notifyBeforeSessionClearedListeners()
         id.dagara.app.data.local.document.DocumentSessionStore.clearAllDrafts()
+        val hadSession = hasAccessToken()
         tokenStore.clearAccessToken()
-        val previous = requiresPinUnlock
-        requiresPinUnlock = false
-        _pinUnlockRequiredFlow.value = false
-        logPinStateTransition(source = "clearSession", previous = previous, next = false)
+        synchronized(lockMonitor) {
+            val previous = requiresPinUnlock
+            lockChanges++
+            requiresPinUnlock = false
+            isLockLogged = false
+            _pinUnlockRequiredFlow.value = false
+            logPinStateTransition(source = "clearSession", previous = previous, next = false)
+        }
+        if (hadSession) LockLog.locked(reason)
         _activeUserIdFlow.value = null
         _activeSessionFlow.value = null
         notifySessionClearedListeners()
+    }
+
+    /** Satu-satunya tempat status kunci sesi yang aktif berubah. Dipanggil sambil memegang [lockMonitor]. */
+    private fun setLockState(reason: LockReason?, source: String) {
+        val isLocked = reason != null
+        val previous = requiresPinUnlock
+        lockChanges++
+        // Di memori dulu, jadi tetap terkunci walau penulisannya gagal.
+        if (isLocked) requiresPinUnlock = true
+        tokenStore.saveScreenLocked(isLocked)
+        requiresPinUnlock = isLocked
+        _pinUnlockRequiredFlow.value = isLocked
+        logPinStateTransition(source = source, previous = previous, next = isLocked)
+        if (reason != null && !isLockLogged) LockLog.locked(reason)
+        isLockLogged = isLocked
     }
 
     private fun logPinStateTransition(source: String, previous: Boolean, next: Boolean) {
@@ -675,7 +706,7 @@ class SessionManager(
     fun logout() {
         val accessToken = tokenStore.readAccessToken()?.takeIf(String::isNotBlank)
         val refreshToken = tokenStore.readRefreshToken()?.takeIf(String::isNotBlank)
-        clearSession()
+        clearSession(LockReason.SIGNED_OUT)
         if (accessToken != null) {
             runCatching { remoteLogout?.invoke(accessToken, refreshToken) }
         }

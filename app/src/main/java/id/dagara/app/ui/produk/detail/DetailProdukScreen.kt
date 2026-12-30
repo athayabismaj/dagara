@@ -34,7 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import id.dagara.app.ui.components.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.dagara.app.data.media.ImageSize
 import id.dagara.app.ui.auth.AlertType

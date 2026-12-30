@@ -38,6 +38,7 @@ import id.dagara.app.data.model.DocumentSettings
 import id.dagara.app.data.sync.catalog.CatalogSyncRepository
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.session.SessionEvent
+import id.dagara.app.data.session.LockReason
 import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
@@ -318,7 +319,7 @@ fun AppNavGraph(
     CompositionLocalProvider(
         LocalAppNotifier provides appNotifier,
         LocalKasirLock provides {
-            sessionManager.lockForResume()
+            sessionManager.lockForResume(LockReason.LOCK_BUTTON)
             if (!isLockedOverPage(sessionRole)) navController.openPinScreen()
         },
         LocalKasirTerkunci provides isKasirLocked,
@@ -340,7 +341,7 @@ fun AppNavGraph(
         LocalOwnerLockScreen provides (
             if (isOwnerSession && sessionManager.hasAccessToken()) {
                 {
-                    sessionManager.lockForResume()
+                    sessionManager.lockForResume(LockReason.LOCK_BUTTON)
                     navController.openPinScreen()
                 }
             } else null

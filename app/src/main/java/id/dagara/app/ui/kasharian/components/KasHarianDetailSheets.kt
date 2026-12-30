@@ -55,7 +55,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import id.dagara.app.ui.components.window.Dialog
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.model.isCashUncounted

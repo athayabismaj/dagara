@@ -55,7 +55,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import id.dagara.app.ui.components.window.Dialog
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.model.Supplier
 import id.dagara.app.data.remote.UserFacingErrorMapper

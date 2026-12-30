@@ -13,7 +13,6 @@ import android.view.MotionEvent
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import id.dagara.app.data.session.canSeeStockValue
+import id.dagara.app.data.session.LockReason
 import id.dagara.app.data.session.lockWhenOpened
 import id.dagara.app.data.worker.StockAlertWorker
 import id.dagara.app.data.remote.AppConfigCheckOutcome
@@ -64,6 +64,7 @@ import id.dagara.app.navigation.shouldCoverContent
 import id.dagara.app.navigation.resolveStartDestination
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.dashboard.isOwnerPersona
+import id.dagara.app.ui.components.window.setAppContent
 import id.dagara.app.ui.datastop.DataStopRoute
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.LocalDagaraColors
@@ -122,6 +123,7 @@ class MainActivity : FragmentActivity() {
 
     private companion object {
         const val STATE_OPEN_RESTOCK = "open_restock"
+        const val STATE_LOCKED = "locked"
         const val CONNECTED_RECALIBRATION_INTERVAL_MILLIS = 5L * 60_000L
     }
 
@@ -153,6 +155,8 @@ class MainActivity : FragmentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(STATE_OPEN_RESTOCK, openRestock.value)
+        val container = (application as? DagaraApplication)?.appContainer ?: return
+        outState.putBoolean(STATE_LOCKED, container.sessionManager.requiresPinUnlock())
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -166,9 +170,12 @@ class MainActivity : FragmentActivity() {
         }
         enableEdgeToEdge()
         val appContainer = (application as DagaraApplication).appContainer
-        appContainer.sessionManager.lockWhenOpened(isRestored = savedInstanceState != null)
+        appContainer.sessionManager.lockWhenOpened(
+            isRestored = savedInstanceState != null,
+            wasLocked = savedInstanceState?.getBoolean(STATE_LOCKED) == true,
+        )
         openRestock.value = savedInstanceState?.getBoolean(STATE_OPEN_RESTOCK) ?: intent.consumeOpenRestock()
-        setContent {
+        setAppContent(::recordUserActivityIfUnlocked) {
             DagaraTheme {
                 val isDarkCapableRoute = remember { mutableStateOf(false) }
                 val dagaraColors = LocalDagaraColors.current
@@ -431,15 +438,7 @@ class MainActivity : FragmentActivity() {
                                                     .remainingMillisBeforeLock(timeoutMinutes)
                                                     ?: return@collectLatest
                                                 if (remainingMillis <= 0L) {
-                                                    if (BuildConfig.DEBUG) {
-                                                        runCatching {
-                                                            android.util.Log.i(
-                                                                "AutoSyncDiag",
-                                                                "Locking session from foreground idle timer timeoutMin=$timeoutMinutes"
-                                                            )
-                                                        }
-                                                    }
-                                                    sessionManager.lockForResume()
+                                                    sessionManager.lockForResume(appContainer.idleLockTracker.expiredReason())
                                                     withContext(Dispatchers.Main.immediate) {
                                                         val currentRoute = navController.currentDestination?.route
                                                         if (sessionManager.shouldOpenPinPage(currentRoute)) {
@@ -519,7 +518,7 @@ class MainActivity : FragmentActivity() {
                                 }
                                 Lifecycle.Event.ON_START -> {
                                     // Kunci langsung bila sudah pasti lewat waktu, sebelum isi halaman sempat digambar.
-                                    if (appContainer.idleLockTracker.hasExpiredInMemory()) sessionManager.lockForResume()
+                                    if (appContainer.idleLockTracker.hasExpiredInMemory()) sessionManager.lockForResume(LockReason.IDLE)
                                     lifecycleScope.launch {
                                         try {
                                             withContext(Dispatchers.IO) {

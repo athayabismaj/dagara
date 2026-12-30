@@ -59,7 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import id.dagara.app.ui.components.window.Dialog
 import id.dagara.app.ui.components.SkeletonBox
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.FieldBorder

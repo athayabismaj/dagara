@@ -372,21 +372,23 @@ Ditunda ke fase terpisah karena menyangkut kas, versi stok, dan hasil pembayaran
 - [SEDANG] `HutangDetailRoute` (`app/src/main/java/id/dagara/app/ui/hutang/HutangDetailRoute.kt`): `HutangDetailViewModel.init`, `OnScreenResumed(viewModel::refreshOnResume)`, dan `viewModel.load()` di `LaunchedEffect(pendingFeedback)` dapat memicu pemuatan ganda saat dibuka maupun saat kembali setelah bayar. Ditunda karena menyangkut hasil pembayaran.
 - [RENDAH] `KasirJualRoute` & `KeranjangRoute` (`CheckoutViewModel.refreshCashSessionOnResume`): pengecekan shift aktif dan sinkronisasi terminal dapat terpanggil lagi pada `ON_RESUME` pertama. Tidak disentuh karena berbagi `CheckoutViewModel` dengan alur pembayaran dan sinkronisasi offline.
 
-## Halaman PIN (`feat/redesign-pin-v2`)
+## Halaman PIN (`feat/redesign-pin-v2`, `fix/pin-kembali`)
 
-- [TINGGI] Setelah PIN benar, aplikasi masuk ke halaman lalu kembali ke halaman PIN. Dikerjakan di branch terpisah. Yang perlu diperiksa,
-  dari pembacaan kode dan belum dibuktikan di HP:
-  - `IdleLockTracker.kt:230-235`: bila catatan aktivitas di memori dan di penyimpanan berasal dari nyala HP yang berbeda, yang dipakai
-    selalu yang tersimpan. Bila penulisan saat PIN diterima gagal (kesalahannya diabaikan di `PinUnlockService.kt:231`, `:559`, dan
-    `AuthRepository.kt:585`), sisa waktunya terbaca 0 dan `MainActivity.kt:433-446` langsung mengunci lagi.
-  - `MainActivity.kt:128-145`: sentuhan di dalam dialog dan lembar tidak lewat `dispatchTouchEvent` milik halaman, jadi tidak dihitung
-    sebagai aktivitas. Orang yang sedang mengisi dialog bisa terkunci saat batas waktunya habis.
-  - `StartupLock.kt:26-31`: status terkunci dibaca dulu lalu ditulis lagi tanpa diperiksa ulang, dan dijalankan setiap halaman dibuat ulang
-    (`MainActivity.kt:183-199`), misalnya saat HP diputar. PIN yang diterima di antaranya bisa tertimpa.
-  - Kasir: `QuickPinLockViewModel.lockScreen()` mencatat "terkunci" di penyimpanan (`PinUnlockService.kt:214`) tanpa memeriksa sesinya. Bila
-    HP diputar tepat saat PIN diterima, catatannya tertinggal dan pembuatan ulang berikutnya meminta PIN lagi.
-  - Kasir: `KasirLockHost.kt:151-162` membuat ulang jendela kunci 250 ms setelah kehilangan fokus. Ini tidak mengunci sesi, tetapi isi di
-    baliknya bisa terlihat sekejap.
+- [TINGGI] Setelah PIN benar, aplikasi masuk ke halaman lalu kembali ke halaman PIN. **Penyebab aslinya BELUM terbukti.** Setelah
+  redesain PIN, bug ini tidak muncul lagi di HP (dilaporkan 30 Desember 2026), jadi tidak ada rekaman kejadiannya. Rekaman hari itu hanya
+  memuat penguncian yang benar, dan HP tidak dinyalakan ulang selama direkam.
+  - `fix/pin-kembali` menutup lima kelemahan yang terbukti lewat test, bukan lewat kejadian di HP: catatan aktivitas yang gagal
+    disimpan setelah HP menyala ulang, pemeriksaan kunci yang terlambat selesai (dua arah), tanda terkunci kasir yang tertinggal, crash saat
+    gagal menyimpan, serta sentuhan di dialog dan lembar dan ketikan yang tidak dihitung sebagai aktivitas. Belum tentu salah satunya penyebabnya.
+  - Bila muncul lagi: pakai versi debug, catat jamnya, lalu baca `adb logcat -s KunciAplikasi SessionPinState PinUnlock`. Setiap
+    penguncian menulis satu baris alasan (`LockReason`). Bila tidak ada baris baru, layarnya tidak terkunci dan hanya terlihat sekejap.
+  - `KasirLockHost.kt` membuat ulang jendela kunci kasir 250 ms setelah kehilangan fokus, misalnya saat panel notifikasi ditarik. Sesinya
+    tidak berubah dan isian PIN tetap ada; sengaja tidak diubah.
+- [INFO] Layar kosong sepulang dari aplikasi lain sampai disentuh (HP Xiaomi, Android 12): diperbaiki di `fix/pin-kembali`. Penyebabnya
+  MIUI tidak menjadwalkan frame yang dipesan sebelum jendela punya permukaan (`persist.sys.disable_bganimate`), jadi penutup kunci yang
+  sudah dilepas tidak tergambar ulang. Sudah ada sebelum redesain PIN; terbukti di HP dengan versi `dea05d4d`.
+  `ui/components/window/FrameAfterReturn.kt` memesan satu frame lagi, dan `FrameAfterReturnTest` meniru penjadwal MIUI.
+- [RENDAH] Sentuhan di menu kecil (`DropdownMenu`, `Popup`) tidak dihitung sebagai aktivitas. Ketukan yang membuka menunya dihitung.
 - [SEDANG] Hitungan PIN salah online dan offline terpisah: server dan HP masing-masing menghitung sendiri, jadi jatah percobaan orang yang
   berpindah online dan offline lebih banyak. Perlu keputusan bersama backend.
 - [RENDAH] Keluar akun menghapus hitungan salah yang tersimpan di HP. Hitungan di server tetap berjalan.
