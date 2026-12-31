@@ -168,6 +168,6 @@ internal fun KasirPengaturanScreen(
 @Composable
 private fun KasirPengaturanPreview() {
     DagaraTheme {
-        KasirPengaturanScreen(KasirPengaturanItem.entries, KasirSidebarSignals(device = DevicePreferences()), "Budi Santoso", {}, {})
+        KasirPengaturanScreen(KasirPengaturanItem.entries, KasirSidebarSignals(device = DevicePreferences()), "Rina", {}, {})
     }
 }

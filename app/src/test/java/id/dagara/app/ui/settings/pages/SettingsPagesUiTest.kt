@@ -236,13 +236,13 @@ class SettingsPagesUiTest {
         capture(name)
     }
 
-    private fun captureDiscount(name: String, colors: DagaraColorTokens) {
-        show("Diskon kasir", colors) { CashierDiscountContent(storeState, colors, { _, _ -> }, {}) }
+    private fun captureDiscount(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
+        show("Diskon kasir", colors, withSidebar) { CashierDiscountContent(storeState, colors, { _, _ -> }, {}) }
         capture(name)
     }
 
-    private fun captureRounding(name: String, colors: DagaraColorTokens) {
-        show("Pembulatan tunai", colors) { CashRoundingContent(storeState, colors, { _, _ -> }, {}) }
+    private fun captureRounding(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
+        show("Pembulatan tunai", colors, withSidebar) { CashRoundingContent(storeState, colors, { _, _ -> }, {}) }
         capture(name)
     }
 
@@ -253,12 +253,12 @@ class SettingsPagesUiTest {
         capture(name)
     }
 
-    private fun capturePayment(name: String, colors: DagaraColorTokens) {
+    private fun capturePayment(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
         val accounts = listOf(
             BankAccount("b1", bankName = "BCA", accountNumber = "1234567890", accountHolder = "Hendra Wijaya"),
             BankAccount("b2", bankName = "Mandiri", accountNumber = "9876543210", accountHolder = "Hendra Wijaya", showOnReceipt = false),
         )
-        show("Cara bayar", colors) {
+        show("Cara bayar", colors, withSidebar) {
             QrisContent(ReceiptMediaUiState(isLoaded = true), ImageActions({}, {}), {}, colors)
             BankAccountsContent(
                 BankAccountsUiState(isLoading = false, accounts = accounts),
@@ -268,8 +268,8 @@ class SettingsPagesUiTest {
         capture(name)
     }
 
-    private fun captureCashierDevices(name: String, colors: DagaraColorTokens) {
-        show("HP kasir", colors) { CashierDevicesContent(devices, terminalActions, it, "Asia/Jakarta", colors) }
+    private fun captureCashierDevices(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
+        show("HP kasir", colors, withSidebar) { CashierDevicesContent(devices, terminalActions, it, "Asia/Jakarta", colors) }
         capture(name)
     }
 
@@ -296,5 +296,13 @@ class SettingsPagesUiTest {
 
     @Test @Config(qualifiers = TABLET) fun identitasTablet() = captureIdentity("identitas_tablet_terang", LightDagaraColors, withSidebar = true)
     @Test @Config(qualifiers = TABLET) fun printerTablet() = captureDevice("printer_tablet_gelap", DarkDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun diskonTabletTerang() = captureDiscount("diskon_tablet_terang", LightDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun diskonTabletGelap() = captureDiscount("diskon_tablet_gelap", DarkDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun pembulatanTabletTerang() = captureRounding("pembulatan_tablet_terang", LightDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun pembulatanTabletGelap() = captureRounding("pembulatan_tablet_gelap", DarkDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun perangkatKasirTabletTerang() = captureCashierDevices("perangkat_kasir_tablet_terang", LightDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun perangkatKasirTabletGelap() = captureCashierDevices("perangkat_kasir_tablet_gelap", DarkDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun pembayaranTabletTerang() = capturePayment("pembayaran_tablet_terang", LightDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun pembayaranTabletGelap() = capturePayment("pembayaran_tablet_gelap", DarkDagaraColors, withSidebar = true)
     @Test @Config(qualifiers = TABLET) fun bantuanTablet() = captureHelp("bantuan_tablet_terang", LightDagaraColors, withSidebar = true)
 }

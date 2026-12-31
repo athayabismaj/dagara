@@ -30,9 +30,9 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | PIN | Pin, PIN manager | "Lupa PIN?", "Atur ulang PIN". |
 | Profil | Akun saya, Profil saya | |
 | Pengguna & akses | Manajemen user, User | Nama menu pengelolaan kasir. |
-| Sesi login aktif | Device session, Sesi perangkat | |
+| HP yang sedang dipakai masuk | Device session, Sesi perangkat, Sesi login aktif | Daftar di detail pengguna; tombolnya "Keluarkan". |
 | Keluar | Logout, Log out, Sign out | |
-| Keluar semua perangkat | Logout all, Keluar dari semua perangkat | |
+| Setelah diganti, HP lain harus masuk lagi. | Logout all, Keluar semua perangkat | Kalimat di Ubah kata sandi dan Lupa sandi. Ganti kata sandi adalah cara mengeluarkan HP lain. |
 | Kunci layar | Lock, Kunci Layar (PIN) | Di layar kunci: "Lupa PIN", lalu menu pengguna berisi "Masuk dengan akun lain" dan "Keluar". PIN diperiksa sendiri di angka ke-6. |
 | Ganti pengguna | Switch user, Ganti akun | |
 
@@ -63,7 +63,7 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Struk | Receipt, Nota penjualan | |
 | Cetak struk | Print, Cetak Struk | |
 | Cetak ulang | Reprint, Coba cetak lagi | Tombol sekaligus tanda di kertas kasir bila struk yang sama mungkin sudah pernah keluar dari HP ini. |
-| Cetak struk otomatis | Auto print | Setelan di Perangkat & printer. |
+| Cetak struk otomatis | Auto print | Setelan di Printer & pemindai. |
 | Laci | Cash drawer, Laci kasir | Laci uang yang tersambung ke printer. |
 | Kirim lewat WhatsApp | Share WA | |
 | Surat jalan | Delivery order, DO | |
@@ -162,22 +162,21 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Perlu ditinjau | Konflik, Sync review | Data yang ditolak server dan butuh keputusan pemilik. |
 | Offline / Online | Terputus dari cloud, Tersambung cloud server | Kata serapan yang dipahami toko. |
 | Data per 10.32 | Cache, Last synced | Penanda data lama saat offline. |
-| Perangkat & printer | Pengaturan Perangkat, Device settings | Nama menu; pesan error harus menyebut nama ini. |
-| Perangkat kasir | Terminal, Terminal Kasir, Terminal Android POS | |
+| Printer & pemindai | Perangkat & printer, Device settings | Nama menu; pesan error harus menyebut nama ini. |
+| Kunci aplikasi | Kunci otomatis di halaman printer, Auto lock | Nama menu: kunci otomatis dan sidik jari. |
+| HP kasir | Perangkat kasir, Terminal, Terminal Kasir | Nama menu dan sebutan HP yang didaftarkan untuk berjualan. |
 | Kode perangkat | ID terminal, Kode terminal | Dua digit 01–99, bagian dari nomor nota. |
 | Nomor perangkat | Device ID, ID perangkat | Pengenal HP (`android-…`) yang disebutkan saat meminta bantuan. |
 | Daftarkan perangkat | Registrasi terminal | |
 | Identitas toko | Store profile | |
 | Tampilan struk | Receipt settings | |
 | Faktur & surat jalan | Pengaturan dokumen, Document settings | |
-| Aturan kasir | Kebijakan POS, POS policy | Pembulatan tunai, batas diskon, batas waktu persetujuan, masa berlaku PIN offline. |
-| Batas waktu persetujuan | TTL approval manajer | |
+| Cara bayar | Pembayaran, Payment settings | Nama menu: QRIS dan rekening transfer. |
+| Diskon kasir | Aturan kasir, Batas diskon, POS policy | Nama menu. Nilainya "Maks. 10%" atau "Selalu perlu izin". |
 | Printer bawaan Android | Spooler OS, Android print spooler | |
 | Kabel USB | USB OTG | |
 | Riwayat aktivitas | Audit log, Log operasional | |
-| Ekspor data, Impor data | Export, Import | |
+| Impor & ekspor data | Export, Import | Nama menu; dua halamannya "Impor data" dan "Ekspor data". |
 | Notifikasi | Alert, Pemberitahuan | Untuk kasir hanya berisi barang yang stoknya habis atau menipis. |
-| Bantuan & dukungan | Help, Support | Halaman pemilik. |
-| Tentang Dagara | About | Halaman pemilik. |
-| Bantuan & tentang | – | Satu halaman untuk kasir: hubungi bantuan, versi, dan nomor perangkat. |
+| Bantuan | Help, Support, Bantuan & dukungan, Tentang Dagara | Satu halaman untuk kedua peran: hubungi kami, versi, dan nomor perangkat. Untuk pemilik juga Panduan memulai dan "HP hilang?". |
 | Panduan memulai | Onboarding, Setup wizard | |

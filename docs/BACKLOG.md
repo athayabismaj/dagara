@@ -273,7 +273,7 @@ Daftar lain yang masih berhenti sebelum data terakhir, dan sisa temuan saat memp
 - [RENDAH] Daftar Piutang dan Hutang digambar sebagai satu bagian `LazyColumn`, dan pemilih pelanggan di Tagih WhatsApp digambar sekaligus.
   Terasa berat bila pelanggannya ratusan.
 - [RENDAH] `DetailNotaPembelianViewModel` mencari hutang nota di 50 baris pertama, hanya untuk server lama yang tidak mengirim id hutangnya.
-- [RENDAH] Kode mati: `OwnerKeuanganScreen.kt` (`OwnerKeuanganRoute`).
+- [SELESAI] (`feat/pengaturan-ringkas`) Kode mati: `OwnerKeuanganScreen.kt` (`OwnerKeuanganRoute`).
 
 ## Piutang kasir & batalkan pembayaran (`feat/redesign-kasir-k4b`)
 
@@ -413,3 +413,14 @@ Ditunda ke fase terpisah karena menyangkut kas, versi stok, dan hasil pembayaran
   penjualan online yang melebihi stok ditolak server.
 - [INFO] Backend tidak punya tanda "stok barang ini tidak dicatat". Barang tanpa baris stok dijawab 0 dan ditolak saat dijual online,
   sedangkan saat offline HP membolehkannya dan server memasukkannya ke "Perlu ditinjau".
+
+## Pengaturan ringkas (`feat/pengaturan-ringkas`)
+
+- [SEDANG] Cetak NPWP di faktur untuk toko yang memungut PPN. Isian NPWP disembunyikan dari Pajak dan Panduan memulai karena belum tercetak
+  di mana pun. Nilai yang tersimpan di server tetap ada dan dikirim kembali apa adanya (`V1StoreSettingsRepository`). Isiannya
+  ditampilkan lagi bersama fitur ini.
+- [INFO] Masa berlaku PIN offline dan batas waktu persetujuan tidak lagi bisa diubah dari aplikasi. Nilai di server tetap berlaku.
+- [RENDAH] Layar "HP ini belum terdaftar" menyuruh kasir menyebutkan nomor perangkat ke pemilik, tetapi halaman HP kasir hanya bisa
+  mendaftarkan HP yang sedang dipegang. Usul: isian nomor perangkat di halaman HP kasir.
+- [RENDAH] Setiap kali menu Pengaturan pemilik dibuka, nilainya diminta lewat sampai delapan permintaan kecil. Bila terasa berat, minta satu
+  ringkasan dari server.
