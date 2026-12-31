@@ -178,6 +178,7 @@ class KasHarianViewModel(
             )
             "status" -> f.copy(status = ShiftStatusFilter.SEMUA)
             "cashier" -> f.copy(cashierUserId = null, cashierName = null)
+            "hours" -> f.copy(hours = ShiftHoursFilter.SEMUA)
             else -> f
         }
         applyShiftFilter(next)

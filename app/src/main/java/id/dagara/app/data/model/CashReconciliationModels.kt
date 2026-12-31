@@ -45,7 +45,14 @@ data class CashSession(
     val adjustmentsAfterClose: List<CashSessionAdjustment>? = null,
     /** Kas keluar offline yang melebihi uang di laci saat itu. */
     val overdrawnExpenses: List<OverdrawnExpense> = emptyList(),
+    val openedOutsideHours: Boolean = false,
+    /** Izin pemilik yang dipakai saat dibuka di luar jam buka toko. */
+    val outsideHoursPermit: OutsideHoursPermit? = null,
+    /** Nota yang dibuat di luar jam buka, termasuk yang kemudian dibatalkan. */
+    val outsideHoursTransactionCount: Long = 0L,
 )
+
+data class OutsideHoursPermit(val id: String, val approvedByName: String)
 
 data class OverdrawnExpense(val expenseNumber: String, val amount: BigDecimal, val shortfall: BigDecimal)
 

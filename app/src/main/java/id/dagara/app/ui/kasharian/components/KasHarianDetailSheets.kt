@@ -61,6 +61,7 @@ import id.dagara.app.data.model.isCashUncounted
 import id.dagara.app.ui.common.typeRupiah
 import id.dagara.app.ui.components.notifications.FailureBox
 import id.dagara.app.ui.components.window.Dialog
+import id.dagara.app.ui.kasharian.ShiftHoursSection
 import id.dagara.app.ui.kasharian.ShiftStatusTone
 import id.dagara.app.ui.kasharian.differenceAmount
 import id.dagara.app.ui.kasharian.displayCashAmount
@@ -339,6 +340,7 @@ internal fun ShiftDetailSheet(
             }
 
             ShiftChangesSection(session, hasChangesFailed, today, isTablet, colors)
+            ShiftHoursSection(session, isTablet, colors)
 
             // (4) Penjualan — semua field BERSIH dari server; sembunyikan baris bila null.
             // Hitungan kas di atas tetap memakai totalCashSales dan totalCashOutReversal.

@@ -258,6 +258,13 @@ class TransaksiModelsTest {
         assertEquals("Rp 7.800", map["Kembalian"])
         assertEquals(setOf("Total"), emphasized)
 
+        val lateInfo = buildInfoRows(
+            tx.copy(flags = listOf("OUTSIDE_BUSINESS_HOURS", "OUTSIDE_HOURS_NO_PERMIT", "PRODUCT_INACTIVE_OFFLINE")),
+            today,
+        ).toMap()
+        assertEquals("Di luar jam buka", lateInfo["Waktu jual"])
+        assertEquals("Produk nonaktif", lateInfo["Perlu ditinjau"])
+
         val voidInfo = buildInfoRows(
             tx.copy(status = "VOIDED", voidNumber = "VD-1", voidedByName = "Pemilik", voidReason = "Salah input"),
             today,

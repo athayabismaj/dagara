@@ -69,6 +69,7 @@ import id.dagara.app.ui.kasharian.ExpenseSortOrder
 import id.dagara.app.ui.kasharian.KasPeriodPreset
 import id.dagara.app.ui.kasharian.KasirOption
 import id.dagara.app.ui.kasharian.ShiftFilterState
+import id.dagara.app.ui.kasharian.ShiftHoursFilterSection
 import id.dagara.app.ui.kasharian.ShiftSortOrder
 import id.dagara.app.ui.kasharian.ShiftStatusFilter
 import id.dagara.app.ui.kasharian.availableExpenseCategories
@@ -337,6 +338,14 @@ internal fun KasHarianFilterSheet(
                             )
                         }
                     }
+                    ShiftHoursFilterSection(
+                        selected = draftShift.hours,
+                        countOf = { hours ->
+                            if (periodMatchesLoaded) filterShifts(allShifts, draftShift.copy(hours = hours), "").size else null
+                        },
+                        colors = colors,
+                        onSelect = { draftShift = draftShift.copy(hours = it) },
+                    )
                 } else {
                     FilterSectionHeader("Kategori", colors = colors)
                     val categories = remember(allExpenses) { availableExpenseCategories(allExpenses) }

@@ -245,6 +245,10 @@ internal fun formatReviewFlagLabel(flag: String): String = when (flag.trim().upp
     else -> flag.trim().replace('_', ' ').lowercase(Locale.ROOT).replaceFirstChar { it.uppercaseChar() }
 }
 
+/** Penanda jam buka toko bukan hal yang perlu ditinjau; keterangan izinnya ada di shift. */
+internal fun isBusinessHoursFlag(flag: String): Boolean =
+    flag.trim().uppercase(Locale.ROOT) in setOf("OUTSIDE_BUSINESS_HOURS", "OUTSIDE_HOURS_NO_PERMIT")
+
 internal fun isWalkInCustomer(customerName: String?): Boolean {
     val trimmed = customerName?.trim().orEmpty()
     return trimmed.isEmpty() || trimmed.equals("Pelanggan umum", ignoreCase = true)

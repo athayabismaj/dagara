@@ -2,6 +2,7 @@ package id.dagara.app.data.repository.v1
 
 import id.dagara.app.data.model.CashEntryCancellation
 import id.dagara.app.data.model.CashExpense
+import id.dagara.app.data.model.OutsideHoursPermit
 import id.dagara.app.data.model.OverdrawnExpense
 import id.dagara.app.data.model.CashExpensePage
 import id.dagara.app.data.model.CashSession
@@ -528,6 +529,9 @@ internal fun CashSessionDto.toCashSession(zone: ZoneId): CashSession = CashSessi
     hasPendingReviews = hasPendingReviews,
     isRecovered = recovered,
     isCashCounted = cashCounted ?: true,
+    openedOutsideHours = openedOutsideHours,
+    outsideHoursPermit = outsideHoursPermit?.let { OutsideHoursPermit(it.id, it.approvedByName) },
+    outsideHoursTransactionCount = outsideHoursTransactionCount,
 )
 
 internal fun CashSession.mergeSummary(summary: CashSessionSummaryDto, zone: ZoneId): CashSession = copy(

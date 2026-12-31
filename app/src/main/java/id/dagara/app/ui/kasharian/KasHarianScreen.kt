@@ -489,6 +489,9 @@ private fun ShiftTabContent(
             if (filter.cashierUserId != null) {
                 add("cashier" to (filter.cashierName ?: "Kasir"))
             }
+            if (filter.hours != ShiftHoursFilter.SEMUA) {
+                add("hours" to filter.hours.label)
+            }
         }
     }
     val openCount = filteredNoQuery.count { it.isOpenShift() }
@@ -546,7 +549,7 @@ private fun ShiftTabContent(
                     val message = if (hasOtherFilter) "Coba ganti atau hapus filternya."
                     else "Shift muncul di sini setelah kasir membuka shift di aplikasi kasir."
                     val actionLabel = when {
-                        filter.status != ShiftStatusFilter.SEMUA || filter.cashierUserId != null -> "Hapus filter"
+                        filter.hasListFilter -> "Hapus filter"
                         filter.period != KasPeriodPreset.SEMUA -> "Lihat semua tanggal"
                         else -> null
                     }
@@ -556,7 +559,7 @@ private fun ShiftTabContent(
                         message = message,
                         actionLabel = actionLabel,
                         onAction = {
-                            if (filter.status != ShiftStatusFilter.SEMUA || filter.cashierUserId != null) onResetFilter()
+                            if (filter.hasListFilter) onResetFilter()
                             else onShowAllDates()
                         },
                         colors = colors,
