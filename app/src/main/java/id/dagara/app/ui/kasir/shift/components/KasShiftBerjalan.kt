@@ -51,6 +51,7 @@ import id.dagara.app.ui.dashboard.owner.berandaTextStyle
 import id.dagara.app.ui.kasir.jual.shortTimeText
 import id.dagara.app.ui.kasir.shift.KasShiftAction
 import id.dagara.app.ui.kasir.shift.KasShiftUiState
+import id.dagara.app.ui.kasir.shift.PAST_CLOSING_TEXT
 import id.dagara.app.ui.kasir.shift.RunningShift
 import id.dagara.app.ui.kasir.shift.amountText
 import id.dagara.app.ui.kasir.shift.staleDate
@@ -65,20 +66,27 @@ internal fun ShiftSummary(state: KasShiftUiState, shift: RunningShift, isTablet:
     val session = shift.session
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ShiftWarnings(state, colors, onAction)
-        session.staleDate(state.now, state.zone)?.let {
+        val staleDate = session.staleDate(state.now, state.zone)
+        staleDate?.let {
             ShiftNotice(KeuanganIcons.Alert, "Shift $it belum ditutup", "Hitung uang di laci, lalu tutup shift ini supaya penjualan hari ini masuk shift baru.", "kas-shift-lama", colors)
         }
-        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(6.dp).background(colors.hijau, CircleShape))
-                Text("Shift berjalan", maxLines = 1, style = smallStyle(colors).copy(color = colors.hijau, fontWeight = FontWeight.SemiBold))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(6.dp).background(colors.hijau, CircleShape))
+                    Text("Shift berjalan", maxLines = 1, style = smallStyle(colors).copy(color = colors.hijau, fontWeight = FontWeight.SemiBold))
+                }
+                Text(
+                    session.startedText(state.now, state.zone),
+                    textAlign = TextAlign.End,
+                    style = smallStyle(colors).copy(fontSize = 12.sp),
+                    modifier = Modifier.weight(1f).testTag("kas-shift-nomor"),
+                )
             }
-            Text(
-                session.startedText(state.now, state.zone),
-                textAlign = TextAlign.End,
-                style = smallStyle(colors).copy(fontSize = 12.sp),
-                modifier = Modifier.weight(1f).testTag("kas-shift-nomor"),
-            )
+            // Pengingat "Shift 18 Des belum ditutup" sudah menyuruh hal yang sama.
+            if (state.isPastClosing && staleDate == null) {
+                Text(PAST_CLOSING_TEXT, style = smallStyle(colors), modifier = Modifier.padding(horizontal = 4.dp).testTag("kas-shift-lewat-tutup"))
+            }
         }
         DrawerHero(state, shift, colors, onAction)
         EstimateNotice(session, shift.hasMatchingFailed, state.zone, isTablet, colors) { onAction(KasShiftAction.Reload) }

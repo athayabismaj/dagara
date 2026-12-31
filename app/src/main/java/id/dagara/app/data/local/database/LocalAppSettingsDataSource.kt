@@ -927,6 +927,7 @@ class LocalAppSettingsDataSource(
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.SYNC_TIME_CONFLICT_RECOVERED_PREFIX)
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.PURCHASE_VOID_REMINDER_PREFIX)
         appSettingDao.deleteByKeyPrefix(AppSettingKeys.DEVICE_USER_NAME_PREFIX)
+        appSettingDao.deleteByKeyPrefix(AppSettingKeys.BUSINESS_HOURS_PREFIX)
     }
 
     /**

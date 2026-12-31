@@ -36,7 +36,10 @@ import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.kasir.shell.KasirTujuan
 import id.dagara.app.ui.kasir.shell.LocalKasirNavigator
+import id.dagara.app.ui.kasir.shift.components.PersetujuanBukaShiftDialog
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 internal fun KasShiftRoute(user: SessionUser, container: AppContainer, onBack: () -> Unit, onLogout: () -> Unit) {
@@ -68,6 +71,7 @@ internal fun KasShiftRoute(user: SessionUser, container: AppContainer, onBack: (
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     NotifOnce(state.notice, { viewModel.onAction(KasShiftAction.DismissNotice) }) { it }
+    val isPastClosing = rememberPastClosing(container.shopHours, state.running?.session?.openedAt)
     val navigator = LocalKasirNavigator.current
     val uncertainOrders = LocalUncertainOrders.current
     var isWhatsAppOpen by rememberSaveable { mutableStateOf(false) }
@@ -86,7 +90,7 @@ internal fun KasShiftRoute(user: SessionUser, container: AppContainer, onBack: (
 
     KasirShell(userName = user.name, role = user.role, activeMenu = KasirMenu.KAS_SHIFT, onLogout = onLogout, canLeave = { !state.isBusy }) {
         KasShiftScreen(
-            state = state,
+            state = state.copy(isPastClosing = isPastClosing),
             onAction = { action ->
                 when (action) {
                     KasShiftAction.Back -> onBack()
@@ -100,6 +104,15 @@ internal fun KasShiftRoute(user: SessionUser, container: AppContainer, onBack: (
                     else -> viewModel.onAction(action)
                 }
             },
+        )
+    }
+    (state.sheet as? KasShiftSheet.OwnerApproval)?.let { sheet ->
+        PersetujuanBukaShiftDialog(
+            outletId = sheet.outletId,
+            shift = state,
+            repository = container.managerApprovalRepository,
+            onApproved = { viewModel.onAction(KasShiftAction.OwnerApproved(it)) },
+            onDismiss = { viewModel.onAction(KasShiftAction.DismissSheet) },
         )
     }
     val result = (state.sheet as? KasShiftSheet.Result)?.session
@@ -132,6 +145,15 @@ private fun AppContainer.kasShiftSignals(user: SessionUser) = KasShiftSignals(
     uncertainInstallmentCount = localDatabase.pendingSubmissionDao().observeUncertainInstallmentCount(user.userId),
 )
 
+private fun AppContainer.shiftHoursGate() = ShiftOpener.HoursGate(
+    hours = shopHours,
+    openings = onlineShiftOpenings,
+    sendQueue = { withTimeoutOrNull(SEND_QUEUE_TIMEOUT) { syncManager.runOnce() } },
+)
+
+/** Kasir sedang menunggu shiftnya terbuka. */
+private val SEND_QUEUE_TIMEOUT = 10.seconds
+
 private fun AppContainer.kasShiftSources(user: SessionUser): KasShiftSources {
     val terminalCode: suspend () -> String? = { terminalReceiptSequenceManager.getCachedTerminalConfig()?.terminalCode }
     val finder = activeShiftFinder(user)
@@ -145,7 +167,7 @@ private fun AppContainer.kasShiftSources(user: SessionUser): KasShiftSources {
                 is TerminalSyncResult.Inactive -> synced.message
                 else -> null
             }
-        }),
+        }, hoursGate = shiftHoursGate(), shopZone = ::businessZone),
         closer = ShiftCloser(cashReconciliationRepository, cashSessionLocalDataSource, localCashSessionService, shiftSender::sendClosing, shiftMatcher),
         matcher = shiftMatcher,
         recorder = cashEntryRecorder,
@@ -155,5 +177,6 @@ private fun AppContainer.kasShiftSources(user: SessionUser): KasShiftSources {
         sessions = cashSessionLocalDataSource,
         connection = CheckoutConnection(offlineStatusRepository),
         terminalCode = terminalCode,
+        hours = shopHours,
     )
 }

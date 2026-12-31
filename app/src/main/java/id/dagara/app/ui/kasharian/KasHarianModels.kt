@@ -84,17 +84,18 @@ data class ShiftFilterState(
     val cashierUserId: String? = null,
     val cashierName: String? = null,
     val sort: ShiftSortOrder = ShiftSortOrder.TERBARU,
+    val hours: ShiftHoursFilter = ShiftHoursFilter.SEMUA,
 ) {
+    val hasListFilter: Boolean
+        get() = status != ShiftStatusFilter.SEMUA || cashierUserId != null || hours != ShiftHoursFilter.SEMUA
+
     fun isDirty(defaultPeriod: KasPeriodPreset = KasPeriodPreset.BULAN_INI): Boolean =
         period != defaultPeriod ||
-            status != ShiftStatusFilter.SEMUA ||
-            cashierUserId != null ||
+            hasListFilter ||
             sort != ShiftSortOrder.TERBARU
 
     fun hasActiveChips(): Boolean =
-        period != KasPeriodPreset.BULAN_INI ||
-            status != ShiftStatusFilter.SEMUA ||
-            cashierUserId != null
+        period != KasPeriodPreset.BULAN_INI || hasListFilter
 }
 
 @Immutable
@@ -270,7 +271,7 @@ internal fun filterShifts(
             session.userName.orEmpty().lowercase(Locale.ROOT).contains(q) ||
             session.sessionNumber.orEmpty().lowercase(Locale.ROOT).contains(q) ||
             session.id.lowercase(Locale.ROOT).contains(q)
-        statusMatch && cashierMatch && queryMatch
+        statusMatch && cashierMatch && queryMatch && filter.hours.matches(session)
     }
     return when (filter.sort) {
         ShiftSortOrder.TERBARU -> filtered.sortedWith(

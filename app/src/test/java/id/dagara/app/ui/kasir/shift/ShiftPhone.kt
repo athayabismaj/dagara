@@ -6,6 +6,9 @@ import id.dagara.app.data.cash.FakeShiftServer
 import id.dagara.app.data.cash.LastShiftReader
 import id.dagara.app.data.cash.ShiftCloser
 import id.dagara.app.data.cash.ShiftOpener
+import id.dagara.app.data.hours.BusinessHoursStore
+import id.dagara.app.data.hours.ShopHours
+import id.dagara.app.data.hours.V1BusinessHoursRepository
 import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.data.model.CashSession
 import id.dagara.app.data.printer.PrinterResult
@@ -17,6 +20,7 @@ import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.model.SyncEntityType
 import id.dagara.app.ui.checkout.PaymentMethod
 import id.dagara.app.ui.checkout.CheckoutPhone
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
@@ -33,11 +37,14 @@ internal class ShiftPhone(private val test: TestScope, storage: TbTerminalDataba
         CheckoutPhone(test, now = clock, shiftServer = server, database = storage)
     }
     val database get() = kasir.database
+    val hoursStore = BusinessHoursStore(kasir.database.appSettingDao()) { clock }
+    val shopHours = ShopHours({ "outlet-1" }, V1BusinessHoursRepository({ server.hoursApi }, hoursStore, Dispatchers.Main), hoursStore, { clock })
     var drawerOpened = 0
     val printed = mutableListOf<CashSession>()
     var printResult: PrinterResult = PrinterResult.Success
     val areAmountsHidden = MutableStateFlow(false)
     lateinit var shift: KasShiftViewModel
+    lateinit var opener: ShiftOpener
 
     val state get() = shift.uiState.value
     val running get() = state.running?.session
@@ -61,12 +68,17 @@ internal class ShiftPhone(private val test: TestScope, storage: TbTerminalDataba
         if (::shift.isInitialized) shift.viewModelScope.cancel()
         val sender = kasir.shiftSender!!
         val finder = ActiveShiftFinder(kasir.shiftRepository, kasir.sessions, sender::sendOpening, { "01" }, "Sari")
+        opener = ShiftOpener(
+            finder, kasir.shiftService, sender::sendOpening, terminalProblem = { null },
+            hoursGate = ShiftOpener.HoursGate(shopHours, kasir.onlineOpenings!!) { kasir.engine!!.runOnce(cashierId) },
+            shopZone = { kasir.zone },
+        )
         shift = KasShiftViewModel(
             sources = KasShiftSources(
                 cashierId = cashierId,
                 cashierName = "Sari",
                 finder = finder,
-                opener = ShiftOpener(finder, kasir.shiftService, sender::sendOpening, terminalProblem = { null }),
+                opener = opener,
                 closer = ShiftCloser(kasir.shiftRepository, kasir.sessions, kasir.shiftService, sender::sendClosing, kasir.shiftMatcher),
                 matcher = kasir.shiftMatcher,
                 recorder = kasir.cashEntryRecorder!!,
@@ -76,6 +88,7 @@ internal class ShiftPhone(private val test: TestScope, storage: TbTerminalDataba
                 sessions = kasir.sessions,
                 connection = CheckoutConnection(kasir.offlineStatus),
                 terminalCode = { "01" },
+                hours = shopHours,
             ),
             signals = KasShiftSignals(
                 offlineStatus = kasir.offlineStatus.status,

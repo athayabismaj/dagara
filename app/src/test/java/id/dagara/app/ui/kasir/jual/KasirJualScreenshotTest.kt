@@ -149,6 +149,14 @@ class KasirJualScreenshotTest {
 
     @Test @Config(qualifiers = "w1280dp-h800dp-night-mdpi") fun tabletMendatarGelap() = tangkap("mendatar_gelap", signals = KasirJualSignals(isPrinterFailing = true))
 
+    private val lewatTutup = KasirJualSignals(isPastClosing = true)
+
+    @Test fun hpLewatTutup() = tangkap("hp_lewat_tutup", signals = lewatTutup)
+
+    @Test @Config(qualifiers = HP_GELAP) fun hpLewatTutupGelap() = tangkap("hp_lewat_tutup_gelap", signals = lewatTutup)
+
+    @Test @Config(qualifiers = MENDATAR) fun tabletLewatTutup() = tangkap("mendatar_lewat_tutup", signals = lewatTutup)
+
     @Test fun hpSidebar() = tangkap("hp_sidebar", sidebar = true)
 
     @Test @Config(qualifiers = HP_GELAP) fun hpSidebarGelap() = tangkap("hp_sidebar_gelap", sidebar = true)

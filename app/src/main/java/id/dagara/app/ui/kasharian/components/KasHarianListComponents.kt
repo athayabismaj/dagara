@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.model.CashExpense
 import id.dagara.app.data.model.CashSession
+import id.dagara.app.ui.kasharian.ShiftHoursLine
 import id.dagara.app.ui.kasharian.ShiftStatusTone
 import id.dagara.app.ui.kasharian.displayCashAmount
 import id.dagara.app.ui.kasharian.formatTimeDot
@@ -110,6 +111,7 @@ internal fun ShiftRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            ShiftHoursLine(session, colors)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(

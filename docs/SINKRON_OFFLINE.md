@@ -6,7 +6,8 @@ diputuskan dari status HTTP, `error.code`, dan `details.retryable`, tidak pernah
 ## Aturan dasar
 
 - Data yang belum terkirim tidak pernah dihapus, baik otomatis maupun lewat tombol.
-- Isi kiriman dibekukan saat data dibuat dan dikirim apa adanya dengan identitas yang sama.
+- Isi kiriman dibekukan saat data dibuat dan dikirim apa adanya dengan identitas yang sama. Yang boleh berbeda hanya pelanggan umum
+  (`GeneralCustomerFallback`) dan rujukan shift yang ternyata sudah dibuka online (`OnlineShiftOpenings`).
 - **Jangan menyarankan mencatat ulang sebagai penjualan baru.** Setelah backend diperbaiki, data lama bisa
   diterima dan penjualannya tercatat dua kali.
 - Isi kiriman mentah hanya bisa dibagikan dari build debug. Pengguna mendapat ringkasan tanpa data pelanggan.
@@ -43,6 +44,33 @@ Yang saling bergantung tetap berurutan (`SyncDependencyGate`):
 - Tutup shift menunggu penjualannya paling lama sampai penjualan itu gagal 5 kali (sekitar 15 menit).
   Setelah itu penutupan dikirim supaya shift berikutnya tidak ikut tertahan. Penjualan susulan tetap
   diterima server pada shift yang sudah tutup, lalu kasnya dihitung ulang.
+
+## Buka shift di toko yang memakai jam buka
+
+Selama jam buka mati, shift dibuka seperti biasa: ditulis ke HP, lalu dikirim lewat `/sync/cash-sessions/open`. Jalur itu tidak
+pernah menolak karena jam, hanya menandai shiftnya. Karena itu, bila jam buka nyala dan server terjangkau, `ShiftOpener` bertanya
+dulu lewat `/sales/cash-sessions/open`.
+
+- **Ditolak `OUTSIDE_BUSINESS_HOURS`:** tidak ada shift di HP maupun di antrean. Penolakannya diingat untuk toko di HP itu
+  (`BusinessHoursStore`), jadi tidak hilang dengan ganti akun, menutup aplikasi, atau memutus internet. Ingatan itu dihapus begitu
+  server menerima pembukaan shift, pemilik mematikan jam buka, atau shift berikutnya sudah boleh dibuka (`shiftOpenFrom`, 30 menit
+  sebelum jam buka).
+- **Tanpa internet dan belum pernah ditolak:** shift tetap bisa dibuka di HP. Di luar jam, kasir diberi tahu bahwa ini dicatat
+  untuk pemilik.
+- **Penutupan shift sebelumnya belum terkirim:** penutupan itu dikirim dulu. Bila belum bisa, shift baru hanya dibuka di HP selama jam
+  buka atau selama izin pemilik berlaku.
+
+Penangkal shift ganda (`OnlineShiftOpenings`): server tidak menyimpan identitas dari HP untuk shift yang dibuka online. Bila jawabannya
+hilang dan shift lalu dibuka di HP, kunci kiriman online dipakai sebagai `clientGeneratedId` shift itu. Saat antrean dikirim:
+
+1. `/sync/cash-sessions/open` selalu dicoba lebih dulu. Bila berhasil, kiriman online memang tidak pernah sampai.
+2. Bila dijawab `ACTIVE_CASH_SESSION_EXISTS`, kiriman online diulang dengan kunci yang sama. Server mengembalikan shift yang sudah
+   ada, dan shift di HP disambungkan ke sana.
+3. Penjualan, kas, dan penutupannya dibekukan dengan `sessionRef.clientGeneratedId`, yang tidak dikenal server. Rujukannya diganti
+   dengan `serverId` hanya pada kiriman; `payloadJson` di antrean tidak berubah.
+
+Urutan 1 dan 2 tidak boleh ditukar: mengulang kiriman online lebih dulu bisa membuat shift baru yang waktu bukanya setelah
+penjualannya.
 
 ## Penyelesaian tiap kegagalan
 

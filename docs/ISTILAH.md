@@ -70,6 +70,12 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Kirim dengan armada | Delivery, Pengantaran | "Armada" untuk kendaraannya, "Sopir" untuk pengantarnya. |
 | Ongkos kirim (di luar total) | Ongkir, Biaya kirim | Selalu ditulis di luar total. |
 | Shift | Sesi kas, Sesi kasir, Cash session | "Buka shift", "Tutup shift", "Shift aktif". |
+| Jam buka toko | Business hours, Jam operasional | Nama halaman pengaturan. "Libur" untuk hari tutup, "sampai besok" bila tutup lewat tengah malam. |
+| Izinkan kasir buka di luar jam | Shift permit | Izin sementara dari pemilik: 1 jam, 2 jam, atau sampai shift ditutup. Tombolnya "Izinkan" dan "Cabut izin". |
+| Dibuka di luar jam tanpa izin / Dibuka di luar jam, diizinkan … | Outside business hours | Label shift di Kas harian. Hanya di shift, tidak di nota. |
+| Jualan lewat jam tutup | Pelanggaran, Terlambat tutup | Shift yang dibuka pada jam buka lalu masih melayani pembeli. Hal biasa: tanpa warna peringatan. |
+| Di luar jam buka | Outside business hours | Satu-satunya tulisan di detail nota ("Waktu jual"). |
+| Toko sedang tutup | OUTSIDE_BUSINESS_HOURS | Kartu di Kas shift, diikuti "Buka lagi Jumat, 08.00." atau "Belum ada jadwal buka." |
 | Kas harian | Kas Harian & Shift, Rekonsiliasi | Nama halaman pemilik untuk semua shift. |
 | Cocokkan kas | Rekonsiliasi kas | |
 | Pengeluaran kas | Expense | Nama halaman dan laporan pemilik. Catatan laci di shift kasir disebut "Kas keluar". |

@@ -1,5 +1,6 @@
 package id.dagara.app.ui.kasir.jual
 
+import id.dagara.app.ui.kasir.shift.PAST_CLOSING_TEXT
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -114,6 +115,18 @@ internal fun KasirFreshness(text: String, colors: DagaraColorTokens, modifier: M
     ) {
         Icon(StatusSinkronIcons.CloudOff, contentDescription = null, tint = colors.teksKedua, modifier = Modifier.size(16.dp))
         Text(text, style = berandaTextStyle(fontSize = 13.sp, lineHeight = 18.sp, color = colors.teksKedua, tabularNumbers = true))
+    }
+}
+
+@Composable
+internal fun KasirPastClosing(colors: DagaraColorTokens, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.padding(horizontal = 4.dp).testTag("kasir-lewat-jam-tutup"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(OwnerIcons.ActivityClock, contentDescription = null, tint = colors.teksKedua, modifier = Modifier.size(16.dp))
+        Text(PAST_CLOSING_TEXT, style = berandaTextStyle(fontSize = 13.sp, lineHeight = 18.sp, color = colors.teksKedua))
     }
 }
 

@@ -405,6 +405,7 @@ internal fun ProfileFormField(
     focusRequester: FocusRequester? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
     fieldTestTag: String? = null,
     clearTestTag: String? = null,
     eyeTestTag: String? = null,
@@ -475,7 +476,7 @@ internal fun ProfileFormField(
                 visualTransformation = if (isPassword && !passwordVisible) {
                     PasswordVisualTransformation()
                 } else {
-                    VisualTransformation.None
+                    visualTransformation
                 },
                 keyboardOptions = keyboardOptions,
                 keyboardActions = keyboardActions,

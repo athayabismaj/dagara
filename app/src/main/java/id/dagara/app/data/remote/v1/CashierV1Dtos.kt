@@ -208,8 +208,26 @@ data class CashSessionDto(
     val recovered: Boolean = false,
     /** Kosong dari server lama: dianggap sudah dihitung. */
     val cashCounted: Boolean? = null,
+    val openedOutsideHours: Boolean = false,
+    val outsideHoursPermit: OutsideHoursPermitDto? = null,
+    val outsideHoursTransactionCount: Long = 0L,
     val createdAt: String = "",
     val updatedAt: String = "",
+)
+
+/** [note] tidak dikirim aplikasi ini; isinya ikut menjadi sidik kiriman, jadi harus sama saat diulang. */
+@Serializable
+data class OpenCashSessionRequestDto(
+    val idempotencyKey: String,
+    val openingCash: Long,
+    val note: String? = null,
+    val managerApprovalId: String? = null,
+)
+
+@Serializable
+data class OutsideHoursPermitDto(
+    val id: String,
+    val approvedByName: String = "",
 )
 
 /** Perubahan kas seharusnya setelah shift ditutup; [trigger] `checkout_sync`, `expense_sync`, `cash_in_sync`, atau `receivable_payment`. */

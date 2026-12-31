@@ -97,7 +97,14 @@ internal sealed interface KasShiftSheet {
 
     /** Kasir menekan Tutup shift, ternyata sudah ditutup orang lain. */
     data class ClosedByOther(val notice: ShiftClosedByOther) : KasShiftSheet
+
+    /** PIN pemilik untuk membuka shift di luar jam buka [outletId]. */
+    data class OwnerApproval(val outletId: String) : KasShiftSheet
 }
+
+/** Server menolak membuka shift karena toko sedang tutup. [nextOpenAt] `null`: belum ada jadwal buka. */
+@Immutable
+internal data class ShopClosed(val nextOpenAt: Instant?)
 
 /** Pertanyaan pendek di atas layar. */
 internal enum class KasShiftQuestion { OPEN_WITHOUT_CASH, COUNTED_ZERO, PRINTER_NOT_SET }
@@ -111,6 +118,10 @@ internal data class KasShiftUiState(
     val isPrinting: Boolean = false,
     val areAmountsHidden: Boolean = false,
     val openingCash: String = "",
+    val shopClosed: ShopClosed? = null,
+    /** Di luar jam buka menurut data terakhir di HP ini. */
+    val isOutsideHours: Boolean = false,
+    val isPastClosing: Boolean = false,
     /** Kiriman kas yang jawabannya hilang. */
     val uncertain: UncertainCashEntry? = null,
     val uncertainSaleCount: Int = 0,
@@ -137,6 +148,10 @@ internal sealed interface KasShiftAction {
     data object Reload : KasShiftAction
     data class OpeningCash(val text: String) : KasShiftAction
     data object OpenShift : KasShiftAction
+    data object AskOwnerPin : KasShiftAction
+
+    /** PIN pemilik benar; shift langsung dibuka dengan persetujuan ini. */
+    data class OwnerApproved(val approvalId: String) : KasShiftAction
     data object ToggleAmounts : KasShiftAction
     data object ShowDetails : KasShiftAction
     data object ShowEntry : KasShiftAction

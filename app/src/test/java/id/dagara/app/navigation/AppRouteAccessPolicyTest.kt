@@ -232,6 +232,7 @@ class AppRouteAccessPolicyTest {
             AppRoute.AdminPaymentSettings,
             AppRoute.AdminDocumentSettings,
             AppRoute.AdminCashierRules,
+            AppRoute.AdminBusinessHours,
             AppRoute.AdminCashierDevices,
         )
         ownerPages.forEach { page ->

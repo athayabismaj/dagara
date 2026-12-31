@@ -70,6 +70,7 @@ enum class AdminDestination {
     PaymentSettings,
     DocumentSettings,
     CashierRules,
+    BusinessHours,
     CashierDevices,
     SetupGuide,
     Help,
@@ -93,6 +94,7 @@ private val ownerMenuDestinations = setOf(
     AdminDestination.PaymentSettings,
     AdminDestination.DocumentSettings,
     AdminDestination.CashierRules,
+    AdminDestination.BusinessHours,
     AdminDestination.CashierDevices,
     AdminDestination.SetupGuide,
     AdminDestination.Help,
@@ -186,6 +188,7 @@ internal fun AdminDestination.backofficePageTitle(): String? = when (this) {
     AdminDestination.PaymentSettings -> "Pembayaran"
     AdminDestination.DocumentSettings -> "Faktur & surat jalan"
     AdminDestination.CashierRules -> "Aturan kasir"
+    AdminDestination.BusinessHours -> "Jam buka toko"
     AdminDestination.CashierDevices -> "Perangkat kasir"
     AdminDestination.SetupGuide -> "Panduan memulai"
     AdminDestination.Help -> "Bantuan & dukungan"

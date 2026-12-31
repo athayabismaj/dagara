@@ -15,10 +15,13 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.cash.LastShift
+import id.dagara.app.data.repository.ApproverOption
 import id.dagara.app.ui.kasir.jual.KasirPayBar
 import id.dagara.app.ui.kasir.jual.KasirShiftNeeded
+import id.dagara.app.ui.kasir.keranjang.PersetujuanPemilikUiState
 import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
+import id.dagara.app.ui.kasir.shift.components.PersetujuanBukaShiftSheet
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.LocalDagaraColors
 import java.time.ZoneId
@@ -69,6 +72,32 @@ class KasShiftScreenshotTest {
     @Test @Config(qualifiers = GELAP) fun belumDibukaGelap() = layar("belum_dibuka_gelap", sampleClosed)
     @Test fun ditutupPemilik() = layar("ditutup_pemilik", sampleClosed.copy(page = KasShiftPage.Closed(LastShift(shiftNow.toEpochMilli(), null, null, sampleClosedByOther))))
     @Test fun lembarDitutupPemilik() = layar("lembar_ditutup_pemilik", sampleClosed.copy(sheet = KasShiftSheet.ClosedByOther(sampleClosedByOther)))
+    private val tutupToko = sampleClosed.copy(openingCash = "300000", shopClosed = ShopClosed(java.time.Instant.parse("2026-12-25T01:00:00Z")))
+    @Test fun tokoTutup() = layar("toko_tutup", tutupToko)
+    @Test @Config(qualifiers = GELAP) fun tokoTutupGelap() = layar("toko_tutup_gelap", tutupToko)
+    @Test @Config(fontScale = 1.5f) fun tokoTutupHurufBesar() = layar("toko_tutup_huruf_besar", tutupToko)
+    @Test @Config(qualifiers = MENDATAR) fun mendatarTokoTutup() = layar("mendatar_toko_tutup", tutupToko)
+    @Test @Config(qualifiers = MENDATAR_GELAP) fun mendatarTokoTutupGelap() = layar("mendatar_toko_tutup_gelap", tutupToko)
+
+    private val diLuarJam = sampleClosed.copy(isOffline = true, isOutsideHours = true)
+    @Test fun diLuarJam() = layar("di_luar_jam", diLuarJam)
+    @Test @Config(qualifiers = GELAP) fun diLuarJamGelap() = layar("di_luar_jam_gelap", diLuarJam)
+    @Test @Config(qualifiers = MENDATAR) fun mendatarDiLuarJam() = layar("mendatar_di_luar_jam", diLuarJam)
+    @Test fun lewatTutup() = layar("lewat_tutup", sampleRunning.copy(isPastClosing = true))
+    @Test @Config(qualifiers = GELAP) fun lewatTutupGelap() = layar("lewat_tutup_gelap", sampleRunning.copy(isPastClosing = true))
+    @Test @Config(qualifiers = MENDATAR) fun mendatarLewatTutup() = layar("mendatar_lewat_tutup", sampleRunning.copy(isPastClosing = true))
+
+    private fun pin(nama: String) = tangkap(nama) {
+        KasirShell("Budi Santoso", "KASIR", KasirMenu.KAS_SHIFT, {}) { KasShiftScreen(tutupToko, onAction = {}) }
+        PersetujuanBukaShiftSheet(
+            tutupToko, PersetujuanPemilikUiState(owners = listOf(ApproverOption("1", "Hendra Wijaya")), ownerId = "1", pin = "1234"),
+            onSelectOwner = {}, onPinChanged = {}, onSubmit = {}, onRetry = {}, onDismiss = {},
+        )
+    }
+    @Test fun pinPemilik() = pin("pin_pemilik")
+    @Test @Config(qualifiers = GELAP) fun pinPemilikGelap() = pin("pin_pemilik_gelap")
+    @Test @Config(qualifiers = MENDATAR) fun mendatarPinPemilik() = pin("mendatar_pin_pemilik")
+
     @Test fun rincian() = layar("rincian", sampleRunning.copy(sheet = KasShiftSheet.Details))
     @Test @Config(qualifiers = GELAP) fun rincianGelap() = layar("rincian_gelap", sampleOffline.copy(sheet = KasShiftSheet.Details))
     @Test fun kasKeluar() = layar("kas_keluar", sampleRunning.copy(sheet = keluar))

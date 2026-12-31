@@ -28,6 +28,7 @@ class BackofficeNavigationFlowTest {
             AppRoute.AdminPaymentSettings,
             AppRoute.AdminDocumentSettings,
             AppRoute.AdminCashierRules,
+            AppRoute.AdminBusinessHours,
             AppRoute.AdminCashierDevices,
             AppRoute.Help,
             AppRoute.About,
@@ -109,6 +110,7 @@ class BackofficeNavigationFlowTest {
             AdminDestination.ReceiptSettings,
             AdminDestination.DocumentSettings,
             AdminDestination.CashierRules,
+            AdminDestination.BusinessHours,
             AdminDestination.CashierDevices,
             AdminDestination.SetupGuide,
         ).forEach { assertFalse("$it terbuka untuk kasir", AppRouteAccessPolicy.isAllowed(it.adminRouteOrNull("kasir"), "kasir")) }

@@ -64,6 +64,7 @@ internal fun NavGraphBuilder.checkoutGraph(navController: NavHostController, ses
                         role = sessionUser.role,
                         viewModel = checkoutViewModel,
                         managerApprovalRepository = appContainer.managerApprovalRepository,
+                        shopHours = appContainer.shopHours,
                         onCartClick = {
                             navController.navigate(AppRoute.CashierCart.route) {
                                 launchSingleTop = true

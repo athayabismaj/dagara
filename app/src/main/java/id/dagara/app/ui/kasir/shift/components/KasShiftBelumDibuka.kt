@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import id.dagara.app.data.cash.LastShift
 import id.dagara.app.data.model.differenceText
 import id.dagara.app.data.printer.ShiftSlipFormatter
+import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.ThousandSeparatorVisualTransformation
 import id.dagara.app.ui.kasir.shared.KasirFieldNote
 import id.dagara.app.ui.kasir.shared.KasirQuickPicks
@@ -46,6 +47,12 @@ private val OPENING_PICKS = listOf(100_000, 200_000, 300_000, 500_000)
 internal fun ShiftOpening(state: KasShiftUiState, last: LastShift?, colors: DagaraColorTokens, onAction: (KasShiftAction) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ShiftWarnings(state, colors, onAction)
+        state.shopClosed?.takeIf { state.canOpenShift }?.let { TokoTutupCard(it, state.zone, state.isBusy, colors, onAction) }
+        if (state.canOpenShift && state.isOffline && state.isOutsideHours && state.shopClosed == null) {
+            ShiftNotice(
+                OwnerIcons.ActivityClock, "Di luar jam buka toko.", "Shift tetap bisa dibuka, dan ini dicatat untuk pemilik.", "kas-shift-di-luar-jam", colors,
+            )
+        }
         last?.closedByOther?.let {
             ShiftNotice(KeuanganIcons.Alert, "Shift kamu sudah ditutup", "${it.text(state.now, state.zone)} Buka shift baru untuk berjualan lagi.", "kas-shift-ditutup-orang-lain", colors)
         }

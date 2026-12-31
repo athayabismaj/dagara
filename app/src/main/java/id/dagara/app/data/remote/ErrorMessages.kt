@@ -100,6 +100,7 @@ internal val FIXED_ERROR_MESSAGES: Map<String, String> = mapOf(
     Code.TRANSACTION_NOT_FOUND to "Transaksi tidak ditemukan. Muat ulang.",
     Code.TRANSACTION_ALREADY_FINAL to "Transaksi ini sudah dibatalkan sebelumnya.",
     Code.TRANSACTION_HAS_RECEIVABLE_PAYMENTS to "Piutang transaksi ini sudah dicicil. Batalkan cicilannya dulu.",
+    Code.OUTSIDE_BUSINESS_HOURS to "Toko sedang tutup.",
     Code.ACTIVE_CASH_SESSION_EXISTS to "Masih ada shift yang terbuka. Tutup dulu shift itu.",
     Code.CASH_DRAWER_INSUFFICIENT to "Uang di laci tidak cukup.",
     Code.CASH_ENTRY_ALREADY_VOIDED to "Catatan ini sudah dibatalkan.",

@@ -28,6 +28,7 @@ import id.dagara.app.data.local.receipt.TerminalReceiptSequenceManager
 import id.dagara.app.data.model.Customer
 import id.dagara.app.data.model.CustomerCommand
 import id.dagara.app.data.model.CustomerPage
+import id.dagara.app.data.cash.OnlineShiftOpenings
 import id.dagara.app.data.cash.FakeShiftServer
 import id.dagara.app.data.cash.CashEntryRecorder
 import id.dagara.app.data.cash.CashEntrySubmitter
@@ -99,7 +100,8 @@ internal class CheckoutPhone(
     val customerServer = FakeCustomerServer(customers) { now }
     val shift = FakeOpenShift { server.byReceiptResult(it) }
     val shiftRepository: CashReconciliationRepository = shiftServer?.repository(database) { now } ?: shift
-    val engine: V1SyncEngine? = shiftServer?.let { server -> V1SyncEngine(database, { server.syncApi }, "device-test") { now } }
+    val onlineOpenings: OnlineShiftOpenings? = shiftServer?.let { server -> OnlineShiftOpenings(database.appSettingDao(), { server.cashApi }, "device-test", { now }) }
+    val engine: V1SyncEngine? = shiftServer?.let { server -> V1SyncEngine(database, { server.syncApi }, "device-test", onlineOpenings) { now } }
     val shiftService = LocalCashSessionService(database, "device-test", { now }, roleProvider = { "KASIR" }, zone = { zone })
     val shiftSender: ShiftSender? = engine?.let { engine -> QueuedShiftSender(database, engine, { "kasir-1" }, { now }) }
     private lateinit var health: BackendHealthMonitor

@@ -13,6 +13,7 @@ import id.dagara.app.data.cash.CashEntryRecorder
 import id.dagara.app.data.cash.CashEntrySubmitter
 import id.dagara.app.data.cash.CashierShiftReader
 import id.dagara.app.data.cash.LastShiftReader
+import id.dagara.app.data.cash.OnlineShiftOpenings
 import id.dagara.app.data.cash.QueuedShiftSender
 import id.dagara.app.data.cash.ShiftActivityReader
 import id.dagara.app.data.cash.ShiftMatcher
@@ -173,6 +174,10 @@ interface AppContainer {
     val terminalRepository: id.dagara.app.data.repository.v1.TerminalRepository
     val storeSettingsRepository: id.dagara.app.data.repository.v1.StoreSettingsRepository
     val documentSettingsRepository: id.dagara.app.data.repository.v1.DocumentSettingsRepository
+    val businessHoursStore: id.dagara.app.data.hours.BusinessHoursStore
+    val shopHours: id.dagara.app.data.hours.ShopHours
+    val onlineShiftOpenings: OnlineShiftOpenings
+    val businessHoursRepository: id.dagara.app.data.hours.BusinessHoursRepository
     val bankAccountRepository: id.dagara.app.data.repository.v1.BankAccountRepository
     val onboardingRepository: id.dagara.app.data.repository.v1.OnboardingRepository
     val receiptMediaLocalCache: id.dagara.app.data.media.ReceiptMediaLocalCache
@@ -210,6 +215,12 @@ fun AppContainer.activeShiftFinder(user: SessionUser) = ActiveShiftFinder(
 
 /** Tanggal hari ini di zona waktu usaha. */
 fun AppContainer.businessToday(): java.time.LocalDate = java.time.LocalDate.now(businessZone())
+
+/** Toko akun yang sedang masuk; `null` bila HP belum pernah menerima pengaturan toko. */
+suspend fun AppContainer.currentOutletId(): String? {
+    val user = sessionManager.readSessionUser() ?: return null
+    return user.outletId ?: localAppSettingsDataSource.getReceiptIdentityExtras(user.tenantId).outletId
+}
 
 fun AppContainer.cashierShiftReader(user: SessionUser) =
     CashierShiftReader(activeShiftFinder(user), localCashSessionService, cashierId = user.userId ?: user.name)
@@ -476,6 +487,7 @@ class DefaultAppContainer(
             outletApiProvider = { networkModule.outletV1Api },
             receiptMediaLocalCache = receiptMediaLocalCache,
             storesCost = { sessionManager.readSessionUser()?.canSeeStockValue() == true },
+            refreshBusinessHours = { outletId -> businessHoursRepository.load(outletId) },
         )
     }
 
@@ -563,6 +575,24 @@ class DefaultAppContainer(
             database = localDatabase,
             apiProvider = { networkModule.syncV1Api },
             deviceId = deviceIdProvider.deviceId,
+            onlineOpenings = onlineShiftOpenings,
+        )
+    }
+
+    override val onlineShiftOpenings: OnlineShiftOpenings by lazy {
+        OnlineShiftOpenings(
+            dao = localDatabase.appSettingDao(),
+            apiProvider = { networkModule.cashSessionV1Api },
+            deviceId = deviceIdProvider.deviceId,
+        )
+    }
+
+    override val shopHours: id.dagara.app.data.hours.ShopHours by lazy {
+        id.dagara.app.data.hours.ShopHours(
+            outletId = { currentOutletId() },
+            repository = businessHoursRepository,
+            store = businessHoursStore,
+            clockMillis = trustedOfflineClock::nowMillis,
         )
     }
 
@@ -1001,6 +1031,17 @@ class DefaultAppContainer(
             settingsApiProvider = { networkModule.settingsV1Api },
             localAppSettingsDataSource = localAppSettingsDataSource,
             sessionManager = sessionManager,
+        )
+    }
+
+    override val businessHoursStore: id.dagara.app.data.hours.BusinessHoursStore by lazy {
+        id.dagara.app.data.hours.BusinessHoursStore(localDatabase.appSettingDao())
+    }
+
+    override val businessHoursRepository: id.dagara.app.data.hours.BusinessHoursRepository by lazy {
+        id.dagara.app.data.hours.V1BusinessHoursRepository(
+            apiProvider = { networkModule.businessHoursV1Api },
+            store = businessHoursStore,
         )
     }
 

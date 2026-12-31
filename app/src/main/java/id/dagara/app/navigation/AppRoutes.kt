@@ -151,6 +151,7 @@ sealed interface AppRoute {
     data object AdminPaymentSettings : AppRoute { override val route = "admin/settings/payment" }
     data object AdminDocumentSettings : AppRoute { override val route = "admin/settings/documents" }
     data object AdminCashierRules : AppRoute { override val route = "admin/settings/cashier-rules" }
+    data object AdminBusinessHours : AppRoute { override val route = "admin/settings/business-hours" }
     data object AdminCashierDevices : AppRoute { override val route = "admin/settings/cashier-devices" }
 
     /** Bantuan dan Tentang dipakai pemilik dan kasir. */

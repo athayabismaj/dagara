@@ -1,8 +1,12 @@
 package id.dagara.app.data.cash
 
+import id.dagara.app.data.hours.hoursDto
+import id.dagara.app.data.hours.toBusinessHours
 import id.dagara.app.data.local.database.RoomPendingSubmissionStore
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.remote.ApiEnvelope
+import id.dagara.app.data.remote.v1.BusinessHoursDto
+import id.dagara.app.data.remote.v1.BusinessHoursV1Api
 import id.dagara.app.data.remote.v1.CashEntryVoidDto
 import id.dagara.app.data.remote.v1.CashExpenseDto
 import id.dagara.app.data.remote.v1.CashInDto
@@ -12,6 +16,7 @@ import id.dagara.app.data.remote.v1.CashSessionV1Api
 import id.dagara.app.data.remote.v1.CashierSyncReviewDto
 import id.dagara.app.data.remote.v1.CashierTransactionDto
 import id.dagara.app.data.remote.v1.CreateCashExpenseRequestDto
+import id.dagara.app.data.remote.v1.OpenCashSessionRequestDto
 import id.dagara.app.data.remote.v1.SyncCashExpenseRequestDto
 import id.dagara.app.data.remote.v1.SyncCheckoutRequestDto
 import id.dagara.app.data.remote.v1.SyncCloseCashSessionRequestDto
@@ -106,6 +111,52 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
     private val byKey = mutableMapOf<String, Any>()
     private val syncedIds = mutableMapOf<String, String>()
 
+    /** Jam buka toko; bawaannya mati seperti di server. */
+    var hours: BusinessHoursDto = hoursDto(enabled = false)
+
+    /** Berapa kali jam buka dibaca; dipisah dari [calls] karena tidak mengubah apa pun. */
+    var hoursReads = 0
+
+    /** Persetujuan PIN pemilik yang belum dipakai. */
+    val approvals = mutableSetOf<String>()
+
+    /** Persetujuan yang sudah dipakai membuka shift. */
+    val usedApprovals = mutableSetOf<String>()
+
+    /** Kiriman terakhir ini hilang di jalan sebelum sampai server, dan HP tidak bisa membedakannya. */
+    val losesRequestOf = mutableSetOf<String>()
+    private val openRequests = mutableMapOf<String, OpenCashSessionRequestDto>()
+
+    val hoursApi: BusinessHoursV1Api = object : BusinessHoursV1Api by unusedProxy<BusinessHoursV1Api>() {
+        override suspend fun getBusinessHours(outletId: String): Response<ApiEnvelope<BusinessHoursDto>> {
+            hoursReads++
+            if (isDown || refusesConnection) throw IOException("unexpected end of stream")
+            return Response.success(ApiEnvelope(data = hours))
+        }
+    }
+
+    /** Aturan `POST /sales/cash-sessions/open`: kunci dulu, lalu shift terbuka, lalu jam buka. Penolakan tidak menyimpan kuncinya. */
+    private fun openOnline(request: OpenCashSessionRequestDto): Response<ApiEnvelope<CashSessionDto>> {
+        val before = openRequests[request.idempotencyKey]
+        if (before != null && before != request) return refusal(409, "IDEMPOTENCY_KEY_REUSED")
+        return once("open:${request.idempotencyKey}") {
+            if (active != null) return@once refusal(409, "ACTIVE_CASH_SESSION_EXISTS")
+            val rules = hours.toBusinessHours()
+            val at = Instant.ofEpochMilli(clockMillis())
+            if (!rules.allowsShiftOpenAt(at) && rules.activePermit?.isActiveAt(at) != true) {
+                val approval = request.managerApprovalId
+                if (approval == null) {
+                    val next = rules.nextOpenAfter(at)
+                    return@once refusal(422, "OUTSIDE_BUSINESS_HOURS", """{"nextOpenAt":"$next","shiftOpenFrom":"${next?.minusSeconds(1_800)}","timezone":"${hours.timezone}"}""")
+                }
+                if (!approvals.remove(approval)) return@once refusal(404, "MANAGER_APPROVAL_NOT_FOUND")
+                usedApprovals += approval
+            }
+            openRequests[request.idempotencyKey] = request
+            Response.success(201, ApiEnvelope(data = dto(addShift(request.openingCash))))
+        }
+    }
+
     val active: ServerShift? get() = shifts.firstOrNull { it.isOpen }
 
     fun addShift(openingCash: Long, clientId: String? = null, terminal: String = TERMINAL, openedAt: String = now()): ServerShift =
@@ -131,6 +182,11 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
         calls += name
         if (refusesConnection) throw java.net.ConnectException("refused")
         if (isDown) throw IOException("unexpected end of stream")
+        if (name in losesRequestOf) {
+            losesRequestOf.clear()
+            isDown = true
+            throw SocketTimeoutException("Read timed out")
+        }
         (if (repeatsAnswers) answers[name] else answers.remove(name))?.let { return it as Response<T> }
         val result = answer()
         if (name in losesAnswerOf) {
@@ -196,6 +252,8 @@ internal class FakeShiftServer(private val clockMillis: () -> Long) {
 
     val cashApi: CashSessionV1Api = object : CashSessionV1Api by unusedProxy<CashSessionV1Api>() {
         override suspend fun getActive(): Response<ApiEnvelope<CashSessionDto?>> = handle("active") { Response.success(ApiEnvelope(data = active?.let(::dto))) }
+
+        override suspend fun open(request: OpenCashSessionRequestDto, deviceId: String) = handle("open") { openOnline(request) }
 
         override suspend fun get(id: String) = handle("get") {
             shifts.firstOrNull { it.id == id }?.let { Response.success(ApiEnvelope(data = dto(it))) } ?: refusal(404, "CASH_SESSION_NOT_FOUND")

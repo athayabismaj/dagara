@@ -7,11 +7,13 @@ enum class ManagerApprovalAction(val displayName: String) {
     VOID_TRANSACTION("Void transaksi"),
     REFUND_TRANSACTION("Refund transaksi"),
     DISCOUNT_OVERRIDE("Override diskon"),
+    OPEN_SHIFT_OUTSIDE_HOURS("Buka shift di luar jam buka"),
 }
 
 @Serializable
 enum class ManagerApprovalResourceType {
     TRANSACTION,
+    OUTLET,
 }
 
 @Serializable

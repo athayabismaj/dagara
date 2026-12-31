@@ -74,6 +74,7 @@ import id.dagara.app.ui.transaksi.formatDynamicTaxLabel
 import id.dagara.app.ui.transaksi.formatPaymentMethodId
 import id.dagara.app.ui.transaksi.formatQtyClean
 import id.dagara.app.ui.transaksi.formatReviewFlagLabel
+import id.dagara.app.ui.transaksi.isBusinessHoursFlag
 import id.dagara.app.ui.transaksi.formatRoundedRupiah
 import id.dagara.app.ui.transaksi.formatSaleMethodsLabel
 import id.dagara.app.ui.transaksi.isWalkInCustomer
@@ -610,8 +611,10 @@ internal fun buildInfoRows(
     if (!isWalkInCustomer(tx.customerName)) {
         add("Pelanggan" to tx.customerName!!.trim())
     }
-    if (tx.flags.isNotEmpty()) {
-        add("Perlu ditinjau" to tx.flags.joinToString(", ", transform = ::formatReviewFlagLabel))
+    val (hoursFlags, reviewFlags) = tx.flags.partition(::isBusinessHoursFlag)
+    if (hoursFlags.isNotEmpty()) add("Waktu jual" to "Di luar jam buka")
+    if (reviewFlags.isNotEmpty()) {
+        add("Perlu ditinjau" to reviewFlags.joinToString(", ", transform = ::formatReviewFlagLabel))
     }
     if (tx.status.equals("VOIDED", ignoreCase = true) || tx.status.equals("VOID", ignoreCase = true)) {
         tx.voidNumber?.takeIf(String::isNotBlank)?.let { add("No. pembatalan" to it) }

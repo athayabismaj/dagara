@@ -10,6 +10,7 @@ import id.dagara.app.data.cash.ShiftMatcher
 import id.dagara.app.data.cash.ShiftOpener
 import id.dagara.app.data.cash.PhoneShift
 import id.dagara.app.data.cash.isCashIn
+import id.dagara.app.data.hours.ShopHours
 import id.dagara.app.data.local.cashsession.LocalCashSessionService
 import id.dagara.app.data.local.database.CashSessionLocalDataSource
 import id.dagara.app.data.local.model.SyncStatus
@@ -45,6 +46,8 @@ internal class KasShiftSources(
     val sessions: CashSessionLocalDataSource,
     val connection: CheckoutConnection,
     val terminalCode: suspend () -> String?,
+    /** `null`: jam buka toko tidak dipakai di sini. */
+    val hours: ShopHours? = null,
 )
 
 internal data class LoadedPage(val page: KasShiftPage, val isOffline: Boolean)
