@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppRoute
 import id.dagara.app.ui.help.AboutContent
@@ -42,10 +43,10 @@ internal class KasirPengaturanScreenshotTest(private val ukuran: String, private
         val dibuka = mutableListOf<AppRoute>()
         rule.potretKasir(
             "pengaturan", ukuran, layar, gelap,
-            KasirSidebarSignals(outletName = "Pusat", isPrinterConfigured = false, unsentCount = 3, sync = KasirSyncNotice("Belum terkirim (3)", KasirSyncStatus.BELUM_TERKIRIM)),
+            KasirSidebarSignals(outletName = "Pusat", isPrinterConfigured = false, device = DevicePreferences(), unsentCount = 3, sync = KasirSyncNotice("Belum terkirim (3)", KasirSyncStatus.BELUM_TERKIRIM)),
         ) { KasirPengaturanRoute(kasir, onBack = {}, onOpen = { dibuka += it }, onLogout = {}) }
 
-        rule.onNodeWithText("Atur").assertIsDisplayed()
+        rule.onNodeWithText("Belum diatur").assertIsDisplayed()
         KasirPengaturanItem.entries.forEach { rule.onNodeWithTag("kasir-pengaturan-${it.name}").performScrollTo().performClick() }
         assertEquals(KasirPengaturanItem.entries.map { it.route }, dibuka)
     }

@@ -1,5 +1,6 @@
 package id.dagara.app.ui.kasir.pengaturan
 
+import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.repository.SyncMonitoringSnapshot
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.sync.BackendStatus
@@ -18,11 +19,13 @@ class KasirPengaturanTest {
     private val online = OfflineStatus(isInternetOnline = true, backendStatus = BackendStatus.CONNECTED)
 
     @Test
-    fun `kasir melihat semua halamannya dalam tiga kelompok`() {
+    fun `kasir melihat semua halamannya dalam satu daftar`() {
         val baris = KasirPengaturanItem.visibleFor(kasir)
 
-        assertEquals(KasirPengaturanItem.entries.toList(), baris)
-        assertEquals(listOf("Operasional", "Akun", "Aplikasi"), baris.map { it.group }.distinct())
+        assertEquals(
+            listOf("Pelanggan", "Penawaran (RAB)", "Printer & pemindai", "Profil", "Kunci aplikasi", "Pengiriman data", "Bantuan"),
+            baris.map { it.title },
+        )
     }
 
     @Test
@@ -46,14 +49,22 @@ class KasirPengaturanTest {
     }
 
     @Test
-    fun `printer hanya ditandai bila perlu ditindak`() {
-        fun tanda(diatur: Boolean?, gagal: Boolean) =
-            KasirPengaturanItem.PRINTER.status(KasirSidebarSignals(isPrinterConfigured = diatur, isPrinterFailing = gagal))
+    fun `tiap baris menampilkan nilai sekarang`() {
+        val printer = DevicePreferences(printerBluetoothAddress = "AA:BB", printerBluetoothName = "RPP02N", autoLockMinutes = 5)
+        fun nilai(item: KasirPengaturanItem, signals: KasirSidebarSignals) = item.status(signals, userName = "Rina")
+        val siap = KasirSidebarSignals(device = printer)
 
-        assertEquals("Atur", tanda(diatur = false, gagal = false)?.label)
-        assertEquals(KasirRowStatus("Bermasalah", KasirRowStatus.Tone.WARNING), tanda(diatur = true, gagal = true))
-        assertNull(tanda(diatur = true, gagal = false))
-        assertNull("Belum diketahui, jadi tidak ditandai", tanda(diatur = null, gagal = false))
+        assertEquals(KasirRowStatus("RPP02N", KasirRowStatus.Tone.PLAIN), nilai(KasirPengaturanItem.PRINTER, siap))
+        assertEquals(KasirRowStatus("5 menit", KasirRowStatus.Tone.PLAIN), nilai(KasirPengaturanItem.KUNCI, siap))
+        assertEquals("Rina", nilai(KasirPengaturanItem.PROFIL, siap)?.label)
+        assertEquals("Terkirim", nilai(KasirPengaturanItem.SINKRONISASI, siap)?.label)
+        assertNull(nilai(KasirPengaturanItem.PELANGGAN, siap))
+        assertEquals("Belum diatur", nilai(KasirPengaturanItem.PRINTER, KasirSidebarSignals(device = DevicePreferences()))?.label)
+        assertEquals(
+            KasirRowStatus("Bermasalah", KasirRowStatus.Tone.WARNING),
+            nilai(KasirPengaturanItem.PRINTER, siap.copy(isPrinterFailing = true)),
+        )
+        assertNull("Belum terbaca, jadi tidak ditebak", nilai(KasirPengaturanItem.PRINTER, KasirSidebarSignals()))
     }
 
     private fun status(offline: OfflineStatus, snapshot: SyncMonitoringSnapshot) = kasirSyncNotice(offline, snapshot).status

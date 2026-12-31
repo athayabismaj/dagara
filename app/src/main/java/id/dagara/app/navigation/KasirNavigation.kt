@@ -89,21 +89,22 @@ internal fun rememberKasirSidebarSignals(
     val lowStockCount by remember(appContainer, isCashier) {
         if (isCashier) appContainer.localDatabase.productDao().observeRestockCount().distinctUntilChanged() else flowOf(0)
     }.collectAsState(initial = 0)
-    // Pengaturan printer dibaca ulang setiap pindah halaman, jadi tandanya hilang sepulang dari Pengaturan.
-    var printer by remember { mutableStateOf<DevicePreferences?>(null) }
+    // Pengaturan HP dibaca ulang setiap pindah halaman, jadi tanda dan nilainya baru sepulang dari Pengaturan.
+    var device by remember { mutableStateOf<DevicePreferences?>(null) }
     LaunchedEffect(appContainer, isCashier, currentRoute) {
         if (isCashier) {
-            printer = withContext(Dispatchers.IO) { appContainer.localAppSettingsDataSource.getDevicePreferences() }
+            device = withContext(Dispatchers.IO) { appContainer.localAppSettingsDataSource.getDevicePreferences(user?.role) }
         }
     }
     val printerProblem by appContainer.thermalPrinterManager.problem.collectAsState()
-    val isPrinterConfigured = printer?.isPrinterConfigured
-    val isPrinterFailing = printer?.let { printerProblem?.isAbout(it) } == true
-    return remember(user?.outletName, isPrinterConfigured, isPrinterFailing, isShiftOpen, lowStockCount, offlineStatus, snapshot) {
+    val isPrinterConfigured = device?.isPrinterConfigured
+    val isPrinterFailing = device?.let { printerProblem?.isAbout(it) } == true
+    return remember(user?.outletName, device, isPrinterFailing, isShiftOpen, lowStockCount, offlineStatus, snapshot) {
         KasirSidebarSignals(
             outletName = user?.outletName,
             isPrinterConfigured = isPrinterConfigured,
             isPrinterFailing = isPrinterFailing,
+            device = device,
             isShiftOpen = isShiftOpen,
             hasLowStock = lowStockCount > 0,
             unsentCount = offlineStatus.totalSyncBadgeCount,

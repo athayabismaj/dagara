@@ -1,7 +1,6 @@
 package id.dagara.app.ui.kasir.pengaturan
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,23 +11,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import id.dagara.app.data.local.database.DevicePreferences
+import id.dagara.app.data.remote.AppVersionInfo
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppRoute
 import id.dagara.app.navigation.AppRouteAccessPolicy
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
-import id.dagara.app.ui.dashboard.owner.berandaTextStyle
 import id.dagara.app.ui.kasir.shell.KasirMenuCard
 import id.dagara.app.ui.kasir.shell.KasirMenuEntry
 import id.dagara.app.ui.kasir.shell.KasirPageHeader
@@ -36,20 +31,23 @@ import id.dagara.app.ui.kasir.shell.KasirRowStatus
 import id.dagara.app.ui.kasir.shell.KasirSidebarSignals
 import id.dagara.app.ui.kasir.shell.KasirSyncStatus
 import id.dagara.app.ui.kasir.shell.LocalKasirSidebarSignals
+import id.dagara.app.ui.settings.SettingsRowValue
+import id.dagara.app.ui.settings.printerValue
+import id.dagara.app.ui.settings.screenLockValue
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.rememberDagaraColors
 
 /** Halaman yang dibuka dari Pengaturan kasir, urut dari atas. */
-internal enum class KasirPengaturanItem(val group: String, val title: String, val subtitle: String, val route: AppRoute) {
-    PELANGGAN("Operasional", "Pelanggan", "Data dan riwayat belanja pelanggan", AppRoute.Customers),
-    PENAWARAN("Operasional", "Penawaran (RAB)", "Penawaran harga yang disimpan", AppRoute.Quotations),
-    PRINTER("Operasional", "Printer & pemindai", "Printer struk dan bunyi pemindai", AppRoute.CashierSettings),
-    PROFIL("Akun", "Profil", "Kata sandi dan PIN", AppRoute.CashierProfile),
-    KUNCI("Akun", "Kunci aplikasi", "Kapan aplikasi meminta PIN", AppRoute.AppLock),
-    SINKRONISASI("Aplikasi", "Pengiriman data", "Kirim dan terima data", AppRoute.CashierSync),
-    BANTUAN("Aplikasi", "Bantuan", "Hubungi kami dan versi aplikasi", AppRoute.Help),
+internal enum class KasirPengaturanItem(val title: String, val subtitle: String, val route: AppRoute) {
+    PELANGGAN("Pelanggan", "Data dan riwayat belanja pelanggan", AppRoute.Customers),
+    PENAWARAN("Penawaran (RAB)", "Penawaran harga yang disimpan", AppRoute.Quotations),
+    PRINTER("Printer & pemindai", "Printer struk dan bunyi pemindai", AppRoute.CashierSettings),
+    PROFIL("Profil", "Kata sandi dan PIN", AppRoute.CashierProfile),
+    KUNCI("Kunci aplikasi", "Kapan aplikasi meminta PIN", AppRoute.AppLock),
+    SINKRONISASI("Pengiriman data", "Kirim dan terima data", AppRoute.CashierSync),
+    BANTUAN("Bantuan", "Hubungi kami dan versi aplikasi", AppRoute.Help),
     ;
 
     val icon: ImageVector
@@ -70,14 +68,14 @@ internal enum class KasirPengaturanItem(val group: String, val title: String, va
     }
 }
 
-internal fun KasirPengaturanItem.status(signals: KasirSidebarSignals): KasirRowStatus? = when (this) {
-    KasirPengaturanItem.PRINTER -> when {
-        signals.isPrinterConfigured == false -> KasirRowStatus("Atur", KasirRowStatus.Tone.WARNING)
-        signals.isPrinterFailing -> KasirRowStatus("Bermasalah", KasirRowStatus.Tone.WARNING)
-        else -> null
-    }
+/** Nilai sekarang di kanan baris; `null` = belum diketahui atau memang tidak punya nilai. */
+internal fun KasirPengaturanItem.status(signals: KasirSidebarSignals, userName: String): KasirRowStatus? = when (this) {
+    KasirPengaturanItem.PRINTER -> signals.device?.let { printerValue(it, signals.isPrinterFailing).toRowStatus() }
+    KasirPengaturanItem.KUNCI -> signals.device?.let { screenLockValue(it, isOwner = false).toRowStatus() }
+    KasirPengaturanItem.PROFIL -> userName.takeIf(String::isNotBlank)?.let { KasirRowStatus(it, KasirRowStatus.Tone.PLAIN) }
+    KasirPengaturanItem.BANTUAN -> KasirRowStatus("Versi ${AppVersionInfo.versionName}", KasirRowStatus.Tone.PLAIN)
     KasirPengaturanItem.SINKRONISASI -> when (signals.sync.status) {
-        KasirSyncStatus.TERKIRIM -> KasirRowStatus("Tersinkron", KasirRowStatus.Tone.OK)
+        KasirSyncStatus.TERKIRIM -> KasirRowStatus("Terkirim", KasirRowStatus.Tone.OK)
         KasirSyncStatus.BELUM_TERKIRIM -> KasirRowStatus(
             label = if (signals.unsentCount > 0) "${signals.unsentCount} belum terkirim" else "Belum terkirim",
             tone = KasirRowStatus.Tone.WARNING,
@@ -86,11 +84,23 @@ internal fun KasirPengaturanItem.status(signals: KasirSidebarSignals): KasirRowS
         KasirSyncStatus.OFFLINE -> KasirRowStatus("Offline", KasirRowStatus.Tone.WARNING)
         KasirSyncStatus.GAGAL -> KasirRowStatus("Gagal", KasirRowStatus.Tone.DANGER)
     }
-    else -> null
+    KasirPengaturanItem.PELANGGAN, KasirPengaturanItem.PENAWARAN -> null
 }
 
+private fun SettingsRowValue.toRowStatus() = KasirRowStatus(
+    label = text,
+    tone = when (tone) {
+        SettingsRowValue.Tone.PLAIN -> KasirRowStatus.Tone.PLAIN
+        SettingsRowValue.Tone.OK -> KasirRowStatus.Tone.OK
+        SettingsRowValue.Tone.WARNING -> KasirRowStatus.Tone.WARNING
+    },
+)
+
 private fun KasirPengaturanItem.subtitle(signals: KasirSidebarSignals): String =
-    if (this == KasirPengaturanItem.SINKRONISASI) signals.sync.message.ifBlank { subtitle } else subtitle
+    signals.sync.message.takeIf {
+        // Jumlah yang belum terkirim sudah tertulis di kanan baris.
+        this == KasirPengaturanItem.SINKRONISASI && it.isNotBlank() && signals.sync.status != KasirSyncStatus.BELUM_TERKIRIM
+    } ?: subtitle
 
 @Composable
 internal fun KasirPengaturanRoute(
@@ -104,6 +114,7 @@ internal fun KasirPengaturanRoute(
         KasirPengaturanScreen(
             items = KasirPengaturanItem.visibleFor(user),
             signals = LocalKasirSidebarSignals.current,
+            userName = user.name,
             onBack = onBack,
             onOpen = { onOpen(it.route) },
             colors = colors,
@@ -115,6 +126,7 @@ internal fun KasirPengaturanRoute(
 internal fun KasirPengaturanScreen(
     items: List<KasirPengaturanItem>,
     signals: KasirSidebarSignals,
+    userName: String,
     onBack: () -> Unit,
     onOpen: (KasirPengaturanItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -133,30 +145,20 @@ internal fun KasirPengaturanScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = gutter, vertical = if (isTablet) 24.dp else 16.dp)
                     .testTag("kasir-pengaturan"),
-                verticalArrangement = Arrangement.spacedBy(28.dp),
             ) {
-                items.groupBy(KasirPengaturanItem::group).forEach { (group, rows) ->
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            text = group,
-                            style = berandaTextStyle(17.sp, 24.sp, FontWeight.Bold, colors.teks),
-                            modifier = Modifier.semantics { heading() },
+                KasirMenuCard(
+                    entries = items.map { item ->
+                        KasirMenuEntry(
+                            title = item.title,
+                            subtitle = item.subtitle(signals),
+                            icon = item.icon,
+                            testTag = "kasir-pengaturan-${item.name}",
+                            status = item.status(signals, userName),
+                            onClick = { onOpen(item) },
                         )
-                        KasirMenuCard(
-                            entries = rows.map { item ->
-                                KasirMenuEntry(
-                                    title = item.title,
-                                    subtitle = item.subtitle(signals),
-                                    icon = item.icon,
-                                    testTag = "kasir-pengaturan-${item.name}",
-                                    status = item.status(signals),
-                                    onClick = { onOpen(item) },
-                                )
-                            },
-                            colors = colors,
-                        )
-                    }
-                }
+                    },
+                    colors = colors,
+                )
             }
         }
     }
@@ -166,6 +168,6 @@ internal fun KasirPengaturanScreen(
 @Composable
 private fun KasirPengaturanPreview() {
     DagaraTheme {
-        KasirPengaturanScreen(KasirPengaturanItem.entries, KasirSidebarSignals(isPrinterConfigured = false), {}, {})
+        KasirPengaturanScreen(KasirPengaturanItem.entries, KasirSidebarSignals(device = DevicePreferences()), "Budi Santoso", {}, {})
     }
 }

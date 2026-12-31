@@ -129,7 +129,7 @@ internal fun StripSampleScreenContent(screen: StripSampleScreen, isTablet: Boole
             onSelectPrimaryTab = {},
         )
         StripSampleScreen.MENU_KASIR -> KasirSampleShell(KasirMenu.PENGATURAN) {
-            KasirPengaturanScreen(KasirPengaturanItem.entries, KasirSidebarSignals(), onBack = {}, onOpen = {})
+            KasirPengaturanScreen(KasirPengaturanItem.entries, KasirSidebarSignals(), "Budi Santoso", onBack = {}, onOpen = {})
         }
         StripSampleScreen.POS -> KasirSampleShell(KasirMenu.KASIR) {
             KasirJualScreen(

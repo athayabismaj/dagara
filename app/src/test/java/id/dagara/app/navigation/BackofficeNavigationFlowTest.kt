@@ -93,6 +93,8 @@ class BackofficeNavigationFlowTest {
         assertEquals(AppRoute.Quotations.route, AdminDestination.Quotations.adminRouteOrNull("owner"))
         assertEquals(AppRoute.AdminDeviceSettings.route, AdminDestination.DeviceSettings.adminRouteOrNull("owner"))
         assertEquals(AppRoute.CashierSettings.route, AdminDestination.DeviceSettings.adminRouteOrNull("kasir"))
+        assertEquals(AppRoute.CashierMenu.route, AdminDestination.Settings.adminRouteOrNull("kasir"))
+        assertEquals(AppRoute.AdminSettings.route, AdminDestination.Settings.adminRouteOrNull("owner"))
         assertEquals(AppRoute.AdminReceiptSettings.route, AdminDestination.ReceiptSettings.adminRouteOrNull("owner"))
         assertNull(AdminDestination.ReceiptSettings.adminRouteOrNull("admin"))
         assertEquals(AppRoute.AdminTaxSettings.route, AdminDestination.TaxSettings.adminRouteOrNull("owner"))
