@@ -231,7 +231,7 @@ internal fun OwnerUserRoute(
                                 showAddButton = searchQuery.isBlank(),
                                 onAddCustomerClick = onAddUserClick,
                                 buttonTestTag = "add-user",
-                                buttonLabel = "Tambah pengguna",
+                                buttonLabel = "Tambah karyawan",
                                 modifier = if (isTablet) Modifier.widthIn(max = 360.dp) else Modifier
                             )
                         }
@@ -354,9 +354,9 @@ private fun UserListSectionTitleRow(
     modifier: Modifier = Modifier
 ) {
     val sectionTitle = when (statusFilter) {
-        UserStatusFilter.All -> "Semua pengguna"
-        UserStatusFilter.Active -> "Pengguna aktif"
-        UserStatusFilter.Inactive -> "Pengguna nonaktif"
+        UserStatusFilter.All -> "Semua karyawan"
+        UserStatusFilter.Active -> "Karyawan aktif"
+        UserStatusFilter.Inactive -> "Karyawan nonaktif"
     }
     OwnerSecondarySectionHeaderRow(
         sectionTitle = sectionTitle,
@@ -376,7 +376,7 @@ private fun UserListHeaderSection(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         OwnerSecondaryPrimaryAddButton(
-            label = "Tambah pengguna",
+            label = "Tambah karyawan",
             testTag = "add-user",
             onClick = onAddUserClick
         )
@@ -445,7 +445,7 @@ private fun PhoneUserDataLayout(
             OwnerSecondaryFloatingAddPill(
                 visible = !isSearchExpanded,
                 label = "Tambah",
-                contentDescription = "Tambah pengguna",
+                contentDescription = "Tambah karyawan",
                 testTag = "user-floating-cta",
                 onClick = onAddUserClick
             )
@@ -495,8 +495,8 @@ private fun PhoneUserDataLayout(
                 ListFooterState(
                     status = PelangganFooterStatus.END_OF_LIST,
                     onRetry = {},
-                    loadingText = "Memuat pengguna lainnya\u2026",
-                    endText = "Semua pengguna sudah ditampilkan",
+                    loadingText = "Memuat karyawan lainnya\u2026",
+                    endText = "Semua karyawan sudah ditampilkan",
                     footerTestTag = "user-list-footer",
                     retryTestTag = "user-footer-retry"
                 )
@@ -606,8 +606,8 @@ private fun TabletUserDataLayout(
                         ListFooterState(
                             status = PelangganFooterStatus.END_OF_LIST,
                             onRetry = {},
-                            loadingText = "Memuat pengguna lainnya\u2026",
-                            endText = "Semua pengguna sudah ditampilkan",
+                            loadingText = "Memuat karyawan lainnya\u2026",
+                            endText = "Semua karyawan sudah ditampilkan",
                             footerTestTag = "user-list-footer",
                             retryTestTag = "user-footer-retry"
                         )

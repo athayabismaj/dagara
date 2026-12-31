@@ -194,7 +194,7 @@ class V1MemberRepositoryTest {
         val res = repo.getUserById("mbr-missing") as RepositoryResult.Error
 
         assertEquals("HTTP_404", res.code)
-        assertEquals("Pengguna tidak ditemukan.", res.message)
+        assertEquals("Karyawan tidak ditemukan.", res.message)
     }
 
     @Test

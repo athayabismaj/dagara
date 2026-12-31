@@ -27,6 +27,7 @@ internal fun SyncRoute(
     host: SettingsPageHost,
     /** `null` = akun ini tidak memutuskan data yang perlu ditinjau. */
     onOpenReviews: (() -> Unit)?,
+    onOpenReviewHistory: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     val container = host.container
@@ -73,6 +74,7 @@ internal fun SyncRoute(
             onShareRawPayload = { item, payload -> context.shareText(item.title, payload) },
             onOpenReviews = onOpenReviews,
             reviewCount = reviewCount,
+            onOpenReviewHistory = onOpenReviewHistory,
         )
     }
 }

@@ -431,6 +431,3 @@ Ditunda ke fase terpisah karena menyangkut kas, versi stok, dan hasil pembayaran
   `AppConfigChecker` hanya memblokir versi di bawah `minSupportedVersion` dan tidak membandingkan `latestVersion`. Di server,
   `APP_LATEST_VERSION_DAGARA` kosong secara bawaan, dan belum ada alamat untuk mengunduh versi baru. Yang diperlukan: server mengisi versi
   terbaru setiap rilis, tempat mengunduhnya (Play Store), lalu perbandingan versi di aplikasi.
-- [RENDAH] "Perlu ditinjau" di halaman Sinkronisasi hanya tampil bila ada yang menunggu, jadi keputusan yang sudah lewat tidak bisa dibuka saat
-  tidak ada yang menunggu.
-- [RENDAH] Isi halaman Karyawan masih menyebut "pengguna" ("Tambah pengguna", "Cari pengguna").

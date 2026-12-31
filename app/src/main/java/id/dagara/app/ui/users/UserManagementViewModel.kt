@@ -68,7 +68,7 @@ class UserManagementViewModel(
                 is RepositoryResult.Success -> handleUsers(result.data.rows)
                 is RepositoryResult.Error -> setLoadError(mapLoadUsersError(result))
                 is RepositoryResult.Exception -> {
-                    setLoadError("Daftar pengguna belum bisa dimuat. Periksa internet, lalu coba lagi.")
+                    setLoadError("Daftar karyawan belum bisa dimuat. Periksa internet, lalu coba lagi.")
                 }
             }
         }
@@ -116,7 +116,7 @@ class UserManagementViewModel(
             _uiState.value.isMutating -> return
             input.name.isBlank() -> setActionError("Nama lengkap tidak boleh kosong.")
             input.username.isBlank() -> setActionError("Username tidak boleh kosong.")
-            input.roleId.isBlank() -> setActionError("Pilih peran pengguna dulu.")
+            input.roleId.isBlank() -> setActionError("Pilih peran karyawan dulu.")
             passwordError != null -> setActionError(passwordError)
             pinError != null -> setActionError(pinError)
             else -> submitUserUpdate(
@@ -156,7 +156,7 @@ class UserManagementViewModel(
                 is RepositoryResult.Success -> handleDeactivatedUser(staff = staff)
                 is RepositoryResult.Error -> setActionError(result.message)
                 is RepositoryResult.Exception -> {
-                    setActionError("Pengguna belum berhasil dinonaktifkan. Coba lagi.")
+                    setActionError("Karyawan belum berhasil dinonaktifkan. Coba lagi.")
                 }
             }
         }
@@ -195,7 +195,7 @@ class UserManagementViewModel(
                 is RepositoryResult.Success -> handleUpdatedUser(result.data)
                 is RepositoryResult.Error -> setActionError(result.message)
                 is RepositoryResult.Exception -> {
-                    setActionError("Pengguna belum berhasil diubah. Coba lagi.")
+                    setActionError("Karyawan belum berhasil diubah. Coba lagi.")
                 }
             }
         }
@@ -271,14 +271,14 @@ class UserManagementViewModel(
         val code = error.code.trim().uppercase()
         return when {
             UserFacingErrorMapper.isNetworkErrorCode(code) ->
-                error.message.ifBlank { "Internet bermasalah. Muat ulang daftar pengguna." }
+                error.message.ifBlank { "Internet bermasalah. Muat ulang daftar karyawan." }
             code == "FORBIDDEN" || status == 403 ->
-                "Akunmu tidak punya izin untuk melihat daftar pengguna."
+                "Akunmu tidak punya izin untuk melihat daftar karyawan."
             status != null && status >= 500 ->
                 "Dagara sedang gangguan. Muat ulang sebentar lagi."
             code == "VALIDATION_ERROR" || status == 400 || status == 422 ->
-                "Terjadi kesalahan saat memuat daftar pengguna. Coba muat ulang."
-            else -> error.message.ifBlank { "Gagal memuat daftar pengguna. Coba muat ulang." }
+                "Terjadi kesalahan saat memuat daftar karyawan. Coba muat ulang."
+            else -> error.message.ifBlank { "Gagal memuat daftar karyawan. Coba muat ulang." }
         }
     }
 
@@ -337,7 +337,7 @@ class UserDetailViewModel(
 
     fun loadDetail() {
         if (userId.isBlank()) {
-            _uiState.update { it.copy(isLoading = false, errorMessage = "Pengguna tidak ditemukan. Muat ulang daftar.") }
+            _uiState.update { it.copy(isLoading = false, errorMessage = "Karyawan tidak ditemukan. Muat ulang daftar.") }
             return
         }
         viewModelScope.launch {
@@ -362,7 +362,7 @@ class UserDetailViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
-                                errorMessage = "Pengguna tidak ditemukan."
+                                errorMessage = "Karyawan tidak ditemukan."
                             )
                         }
                     }
@@ -374,7 +374,7 @@ class UserDetailViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = "Detail pengguna belum bisa dimuat. Coba lagi."
+                            errorMessage = "Detail karyawan belum bisa dimuat. Coba lagi."
                         )
                     }
                 }
@@ -507,7 +507,7 @@ class UserDetailViewModel(
                     _uiState.update {
                         it.copy(
                             isMutating = false,
-                            actionErrorMessage = "Pengguna gagal diaktifkan karena internet bermasalah.",
+                            actionErrorMessage = "Karyawan gagal diaktifkan karena internet bermasalah.",
                             isNotFoundError = false
                         )
                     }
@@ -556,9 +556,9 @@ class UserDetailViewModel(
                 }
                 is RepositoryResult.Exception -> {
                     val msg = if (stayOnDetail) {
-                        "Pengguna gagal dinonaktifkan kembali karena internet bermasalah."
+                        "Karyawan gagal dinonaktifkan kembali karena internet bermasalah."
                     } else {
-                        "Pengguna gagal dinonaktifkan karena internet bermasalah."
+                        "Karyawan gagal dinonaktifkan karena internet bermasalah."
                     }
                     _uiState.update {
                         it.copy(

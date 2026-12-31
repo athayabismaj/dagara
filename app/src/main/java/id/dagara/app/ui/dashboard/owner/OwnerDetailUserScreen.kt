@@ -169,7 +169,7 @@ internal fun OwnerDetailUserRoute(
 
     ReactivatedNotif(
         isReactivated = uiState.isReactivated,
-        title = "Pengguna diaktifkan",
+        title = "Karyawan diaktifkan",
         name = uiState.staff?.name,
         canUndo = isOnline,
         onUndo = {
@@ -237,7 +237,7 @@ internal fun OwnerDetailUserRoute(
         if (actionError != null) {
             val isNetwork = UserFacingErrorMapper.isNetworkOrServerMessage(actionError)
             val errorTitle = when {
-                uiState.isNotFoundError -> "Pengguna tidak ditemukan"
+                uiState.isNotFoundError -> "Karyawan tidak ditemukan"
                 isNetwork -> "Tidak dapat terhubung"
                 lastAction == DetailUserMutationAction.ACTIVATE -> "Gagal mengaktifkan"
                 else -> "Gagal menonaktifkan"
@@ -328,17 +328,17 @@ internal fun OwnerDetailUserScreen(
     modifier: Modifier = Modifier
 ) {
     OwnerSecondaryDetailScaffold(
-        title = "Detail pengguna",
+        title = "Detail karyawan",
         topBar = {
             OwnerSecondaryBackTopBar(
-                title = "Detail pengguna",
+                title = "Detail karyawan",
                 onBack = onBack,
                 backTestTag = "detail-user-back-btn",
                 trailingContent = if (uiState.staff != null) {
                     {
                         OwnerSecondaryHeaderEditPill(
                             onClick = onEditClick,
-                            contentDescription = "Edit pengguna",
+                            contentDescription = "Edit karyawan",
                             testTag = "detail-user-edit-btn"
                         )
                     }
@@ -398,7 +398,7 @@ private fun UserIdentityHeader(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isLoading) "Memuat pengguna..." else "Data tidak tersedia",
+                    text = if (isLoading) "Memuat karyawan..." else "Data tidak tersedia",
                     style = ownerTextStyle(
                         fontSize = 18.sp,
                         lineHeight = 24.sp,
@@ -767,7 +767,7 @@ private fun DetailUserBody(
                         size = 20.dp
                     )
                     Text(
-                        text = if (isMutating) "Menonaktifkan..." else "Nonaktifkan pengguna",
+                        text = if (isMutating) "Menonaktifkan..." else "Nonaktifkan karyawan",
                         style = ownerTextStyle(
                             fontSize = 16.sp,
                             lineHeight = 20.sp,
@@ -791,9 +791,9 @@ private fun InactiveUserBanner(
     onActivateClick: () -> Unit
 ) {
     val message = when {
-        reactivateEnabled && !isOnline -> "Butuh internet untuk mengaktifkan pengguna."
-        reactivateEnabled -> "Pengguna nonaktif dan tidak dapat login ke aplikasi."
-        else -> "Pengguna ini berstatus nonaktif dan tidak dapat digunakan untuk login."
+        reactivateEnabled && !isOnline -> "Butuh internet untuk mengaktifkan karyawan."
+        reactivateEnabled -> "Karyawan nonaktif dan tidak dapat login ke aplikasi."
+        else -> "Karyawan ini berstatus nonaktif dan tidak dapat digunakan untuk login."
     }
     val actionEnabled = isOnline && !isMutating
 
@@ -922,7 +922,7 @@ private fun DetailUserErrorBlock(
         }
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = "Gagal memuat detail pengguna",
+            text = "Gagal memuat detail karyawan",
             style = ownerTextStyle(
                 fontSize = 18.sp,
                 lineHeight = 24.sp,
@@ -974,7 +974,7 @@ internal fun DeactivateUserConfirmDialog(
     onConfirm: () -> Unit
 ) {
     id.dagara.app.ui.components.AppAlertDialog(
-        title = "Nonaktifkan pengguna?",
+        title = "Nonaktifkan karyawan?",
         message = "$userName tidak akan lagi dapat login ke aplikasi sampai diaktifkan kembali.",
         onDismiss = onDismiss,
         confirmText = if (isBusy) "Memproses..." else "Nonaktifkan",

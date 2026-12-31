@@ -25,7 +25,7 @@ internal val FIXED_ERROR_MESSAGES: Map<String, String> = mapOf(
     "USERNAME_TAKEN" to "Nama pengguna itu sudah dipakai. Pakai nama lain.",
     "EMAIL_TAKEN" to "Email itu sudah dipakai. Pakai email lain.",
     "LAST_OWNER_REQUIRED" to "Harus ada minimal satu pemilik yang aktif.",
-    "MEMBER_NOT_FOUND" to "Pengguna tidak ditemukan. Muat ulang.",
+    "MEMBER_NOT_FOUND" to "Karyawan tidak ditemukan. Muat ulang.",
     "IP_NOT_ALLOWED" to "Tidak bisa dibuka dari jaringan ini.",
 
     // HP kasir dan nomor nota

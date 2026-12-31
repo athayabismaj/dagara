@@ -29,8 +29,8 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Kata sandi | Password, Sandi | "Lupa kata sandi?" |
 | PIN | Pin, PIN manager | "Lupa PIN?", "Atur ulang PIN". |
 | Profil | Akun saya, Profil saya | |
-| Karyawan | Pengguna & akses, Manajemen user, User | Nama menu dan judul halaman pengelolaan kasir. |
-| HP yang sedang dipakai masuk | Device session, Sesi perangkat, Sesi login aktif | Daftar di detail pengguna; tombolnya "Keluarkan". |
+| Karyawan | Pengguna & akses, Pengguna, Manajemen user, User | Nama menu, judul, dan isi halaman pengelolaan kasir. "Nama pengguna" untuk masuk tetap. |
+| HP yang sedang dipakai masuk | Device session, Sesi perangkat, Sesi login aktif | Daftar di detail karyawan; tombolnya "Keluarkan". |
 | Keluar | Logout, Log out, Sign out | |
 | Setelah diganti, HP lain harus masuk lagi. | Logout all, Keluar semua perangkat | Kalimat di Ubah kata sandi dan Lupa sandi. Ganti kata sandi adalah cara mengeluarkan HP lain. |
 | Kunci layar | Lock, Kunci Layar (PIN) | Di layar kunci: "Lupa PIN", lalu menu pengguna berisi "Masuk dengan akun lain" dan "Keluar". PIN diperiksa sendiri di angka ke-6. |

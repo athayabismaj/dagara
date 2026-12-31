@@ -84,7 +84,7 @@ class OwnerUserDataBehaviorTest {
         composeRule.onNode(hasText("1") and hasParent(hasTestTag("user-stat-inactive"))).assertIsDisplayed()
         composeRule.onNodeWithTag("add-user").assertDoesNotExist()
         composeRule.onNodeWithTag("user-floating-cta").assertIsDisplayed()
-        composeRule.onNodeWithText("Semua pengguna").assertIsDisplayed()
+        composeRule.onNodeWithText("Semua karyawan").assertIsDisplayed()
         composeRule.onNodeWithText("Urut: Nama A\u2013Z").assertIsDisplayed()
 
         // Row formatting matching Pelanggan & Supplier rows
@@ -93,7 +93,7 @@ class OwnerUserDataBehaviorTest {
         composeRule.onNodeWithText("15 menit lalu").assertIsDisplayed()
         composeRule.onNodeWithText("Rudi Kasir").assertIsDisplayed()
         composeRule.onNodeWithText("@rudi.kasir").assertIsDisplayed()
-        composeRule.onNodeWithText("Semua pengguna sudah ditampilkan").assertIsDisplayed()
+        composeRule.onNodeWithText("Semua karyawan sudah ditampilkan").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Andi Pratama, aktif").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Sari Wijaya, nonaktif").assertIsDisplayed()
 
@@ -188,7 +188,7 @@ class OwnerUserDataBehaviorTest {
             }
         }
 
-        composeRule.onNodeWithText("Total pengguna").assertIsDisplayed()
+        composeRule.onNodeWithText("Total karyawan").assertIsDisplayed()
         composeRule.onNodeWithTag("user-stat-active").assertIsDisplayed()
         composeRule.onNodeWithTag("add-user").assertDoesNotExist()
         composeRule.onNodeWithTag("user-collapsed-cta").assertDoesNotExist()
@@ -204,7 +204,7 @@ class OwnerUserDataBehaviorTest {
         composeRule.mainClock.advanceTimeBy(600)
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Total pengguna").assertDoesNotExist()
+        composeRule.onNodeWithText("Total karyawan").assertDoesNotExist()
         composeRule.onNodeWithTag("user-stat-active").assertDoesNotExist()
         composeRule.onNodeWithTag("add-user").assertDoesNotExist()
         composeRule.onNodeWithTag("user-collapsed-cta").assertDoesNotExist()
@@ -229,7 +229,7 @@ class OwnerUserDataBehaviorTest {
         }
         composeRule.mainClock.advanceTimeBy(600)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Total pengguna").assertIsDisplayed()
+        composeRule.onNodeWithText("Total karyawan").assertIsDisplayed()
         composeRule.onNodeWithTag("add-user").assertDoesNotExist()
         composeRule.onNodeWithTag("user-floating-cta").assertIsDisplayed()
     }

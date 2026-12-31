@@ -70,6 +70,8 @@ internal fun ColumnScope.SyncPageContent(
     onOpenReviews: (() -> Unit)?,
     /** `null` = belum diketahui, misalnya saat offline. */
     reviewCount: Int? = null,
+    /** Membuka keputusan yang sudah lewat; hanya untuk yang boleh memutuskan. */
+    onOpenReviewHistory: (() -> Unit)? = onOpenReviews,
 ) {
     if (state.isInitialLoading) {
         SettingsLoading(colors)
@@ -77,7 +79,10 @@ internal fun ColumnScope.SyncPageContent(
     }
     val (unsent, finished) = state.items.partition { it.status.isUnsent() }
 
-    SyncStatusCard(state, unsent.size, colors, onSendNow, onCheckConnection)
+    // Data akun lain di HP ini juga hilang bila aplikasinya dihapus.
+    val keepApp = unsent.isNotEmpty() || state.otherUsersPendingSyncCount > 0 || state.otherUsersUncertain.isNotEmpty()
+
+    SyncStatusCard(state, unsent.size, keepApp, colors, onSendNow, onCheckConnection)
     state.offlineSessionAgeAlert?.let { OfflineSessionAgeBanner(alert = it, modifier = Modifier.fillMaxWidth()) }
     state.clockWarning?.let { SettingsWarning(it.message, colors, Modifier.testTag("sync-clock-warning")) }
     if (onOpenReviews != null) {
@@ -89,8 +94,15 @@ internal fun ColumnScope.SyncPageContent(
             SyncItems(unsent, colors, isOwner = onOpenReviews != null, onShare, onShareRawPayload)
         }
     }
-    if (finished.isNotEmpty()) {
-        HistoryCard(finished, colors) { SyncItems(finished, colors, isOwner = onOpenReviews != null, onShare, onShareRawPayload) }
+    if (finished.isNotEmpty() || onOpenReviewHistory != null) {
+        HistoryCard(finished, colors) {
+            if (onOpenReviewHistory != null) {
+                SettingsOutlineButton(
+                    "Lihat keputusan lama", onOpenReviewHistory, colors, Modifier.fillMaxWidth().testTag("sync-review-history"),
+                )
+            }
+            if (finished.isNotEmpty()) SyncItems(finished, colors, isOwner = onOpenReviews != null, onShare, onShareRawPayload)
+        }
     }
 }
 
@@ -98,6 +110,7 @@ internal fun ColumnScope.SyncPageContent(
 private fun SyncStatusCard(
     state: CashierSyncUiState,
     unsentCount: Int,
+    keepApp: Boolean,
     colors: DagaraColorTokens,
     onSendNow: () -> Unit,
     onCheckConnection: () -> Unit,
@@ -109,6 +122,7 @@ private fun SyncStatusCard(
         colors = colors,
         modifier = Modifier.testTag("sync-status"),
     ) {
+        if (keepApp) SettingsWarning(KEEP_APP_WARNING, colors, Modifier.testTag("sync-keep-app"))
         ProfilePrimaryButton(
             text = "Sinkronkan sekarang",
             loadingText = "Sedang mengirim…",
@@ -151,6 +165,8 @@ private fun SyncStatusCard(
     }
 }
 
+internal const val KEEP_APP_WARNING = "Jangan hapus aplikasi atau datanya sampai semua terkirim."
+
 internal fun syncStatusSentence(unsentCount: Int): String =
     if (unsentCount == 0) "Semua data sudah terkirim" else "$unsentCount data belum terkirim"
 
@@ -184,7 +200,7 @@ private fun HistoryCard(items: List<CashierSyncItemUi>, colors: DagaraColorToken
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 SettingsLabel("Riwayat", colors)
-                SettingsHint(historySummary(items), colors)
+                SettingsHint(historySummary(items).ifEmpty { "Keputusan Perlu ditinjau yang sudah lewat" }, colors)
             }
             Icon(
                 imageVector = OwnerIcons.ChevronDown,
@@ -352,7 +368,7 @@ internal val previewSyncState = CashierSyncUiState(
             summary = "TRX-261128-01-0007 · Rp 125.000 (Lunas)",
             createdAtMillis = 1_795_000_000_000L,
             status = CashierSyncItemStatus.FAILED,
-            failureReason = "Data ini belum bisa diterima. Datanya aman di HP ini. Jangan hapus aplikasi, lalu buka Bantuan & info.",
+            failureReason = "Data ini belum bisa diterima. Buka Bantuan & info.",
             queueId = 1L,
             errorCode = "VALIDATION_ERROR",
         ),

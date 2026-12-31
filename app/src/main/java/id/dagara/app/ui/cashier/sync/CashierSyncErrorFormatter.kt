@@ -58,7 +58,7 @@ object CashierSyncErrorFormatter {
     }
 
     private const val UNREADABLE_CONTENT =
-        "Data ini belum bisa diterima. Datanya aman di HP ini. Jangan hapus aplikasi, lalu buka Bantuan & info."
+        "Data ini belum bisa diterima. Buka Bantuan & info."
 
     private val KNOWN_CODE_MESSAGES = mapOf(
         "INVALID_REQUEST" to UNREADABLE_CONTENT,

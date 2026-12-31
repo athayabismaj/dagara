@@ -64,7 +64,7 @@ class UserDetailViewModelTest {
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.isLoading)
-        assertEquals("Pengguna tidak ditemukan.", viewModel.uiState.value.errorMessage)
+        assertEquals("Karyawan tidak ditemukan.", viewModel.uiState.value.errorMessage)
     }
 
     @Test
@@ -97,7 +97,7 @@ class UserDetailViewModelTest {
     fun activate_whenHttp404_setsNotFoundFlag() = runTest {
         val repo = FakeDetailUserRepository(
             users = listOf(sampleManagedUser(id = "u1", isActive = false)),
-            updateResult = RepositoryResult.Error(code = "HTTP_404", message = "Pengguna tidak ditemukan.")
+            updateResult = RepositoryResult.Error(code = "HTTP_404", message = "Karyawan tidak ditemukan.")
         )
         val viewModel = UserDetailViewModel(repo, "u1")
         advanceUntilIdle()
@@ -106,7 +106,7 @@ class UserDetailViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.isNotFoundError)
-        assertEquals("Pengguna tidak ditemukan.", viewModel.uiState.value.actionErrorMessage)
+        assertEquals("Karyawan tidak ditemukan.", viewModel.uiState.value.actionErrorMessage)
     }
 
     @Test

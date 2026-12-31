@@ -27,6 +27,10 @@ import id.dagara.app.ui.settings.pages.SettingsPageHost
 import id.dagara.app.ui.settings.pages.StoreIdentityRoute
 import id.dagara.app.ui.settings.pages.TaxSettingsRoute
 import id.dagara.app.ui.sync.SyncRoute
+import id.dagara.app.ui.syncreviews.SyncReviewTab
+
+/** Tab yang diminta saat membuka Perlu ditinjau; dipakai sekali. */
+internal const val SYNC_REVIEW_STATUS_KEY = "sync_review_status"
 
 /** Menu Pengaturan pemilik dan semua halamannya; sebagian dipakai bersama kasir. */
 internal fun NavGraphBuilder.settingsGraph(
@@ -87,10 +91,15 @@ internal fun NavGraphBuilder.settingsGraph(
     }
     listOf(AppRoute.SyncCenter, AppRoute.CashierSync).forEach { route ->
         page(route) { host ->
+            val canReview = AppRouteAccessPolicy.isAllowed(AppRoute.OwnerSyncReviews.route, host.user)
             SyncRoute(
                 host = host,
-                onOpenReviews = { open(AppRoute.OwnerSyncReviews.route) }
-                    .takeIf { AppRouteAccessPolicy.isAllowed(AppRoute.OwnerSyncReviews.route, host.user) },
+                onOpenReviews = { open(AppRoute.OwnerSyncReviews.route) }.takeIf { canReview },
+                onOpenReviewHistory = {
+                    open(AppRoute.OwnerSyncReviews.route)
+                    navController.currentBackStackEntry?.savedStateHandle?.set(SYNC_REVIEW_STATUS_KEY, SyncReviewTab.ACCEPTED.status)
+                    Unit
+                }.takeIf { canReview },
             )
         }
     }

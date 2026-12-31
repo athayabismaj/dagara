@@ -354,7 +354,7 @@ internal fun OwnerTambahUserRoute(
         val showGenericToast = serverTarget == TambahUserServerTarget.GENERIC_TOAST && !dismissedToast
         if (showNetworkToast || showGenericToast) {
             AppAlert(
-                title = if (showNetworkToast) "Tidak dapat terhubung" else "Gagal menyimpan pengguna",
+                title = if (showNetworkToast) "Tidak dapat terhubung" else "Gagal menyimpan karyawan",
                 message = uiState.errorMessage.orEmpty(),
                 actionLabel = if (showNetworkToast) "Coba lagi" else null,
                 isRetrying = uiState.isSubmitting,
@@ -382,7 +382,7 @@ internal fun OwnerTambahUserRoute(
                 pendingNavAction = null
                 target()
             },
-            title = "Buang data pengguna?",
+            title = "Buang data karyawan?",
             message = "Data yang sudah diisi akan hilang.",
             dialogTestTag = "discard-user-dialog",
             continueTestTag = "discard-user-continue",
@@ -651,8 +651,8 @@ internal fun OwnerUserFormScreen(
     onNavSelect: (DashboardNavDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val pageTitle = if (isEditMode) "Edit pengguna" else "Tambah pengguna"
-    val buttonLabel = if (isEditMode) "Simpan perubahan" else "Simpan pengguna"
+    val pageTitle = if (isEditMode) "Edit karyawan" else "Tambah karyawan"
+    val buttonLabel = if (isEditMode) "Simpan perubahan" else "Simpan karyawan"
     val isSaveEnabled = !isLoadingInitial &&
         initialLoadError == null &&
         fullName.trim().length >= 2 &&
@@ -662,7 +662,7 @@ internal fun OwnerUserFormScreen(
         !isSaving &&
         (!isEditMode || hasChanges)
 
-    val heroTitle = if (isEditMode) "Edit pengguna" else "Pengguna baru"
+    val heroTitle = if (isEditMode) "Edit karyawan" else "Karyawan baru"
     val heroSubtitle = if (isEditMode) {
         "Perbarui nama, username, email, atau peran akses akun staf."
     } else {
@@ -815,7 +815,7 @@ private fun UserFormFieldsColumn(
             val roleOptions = remember(roles) { roles.toRoleRadioOptions() }
 
             Text(
-                text = "Peran pengguna",
+                text = "Peran karyawan",
                 style = ownerTextStyle(
                     fontSize = 16.sp,
                     lineHeight = 20.sp,
@@ -875,7 +875,7 @@ private fun UserFormFieldsColumn(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Data pengguna",
+                text = "Data karyawan",
                 style = ownerTextStyle(
                     fontSize = 16.sp,
                     lineHeight = 20.sp,

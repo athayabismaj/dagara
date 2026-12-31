@@ -157,7 +157,7 @@ internal object UserFacingErrorMapper {
 
     private val PLAN_RESOURCES = mapOf(
         "outlets" to "toko",
-        "users" to "pengguna",
+        "users" to "karyawan",
         "terminals" to "HP kasir",
         "products" to "produk",
     )

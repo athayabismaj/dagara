@@ -58,10 +58,10 @@ class V1MemberRepository(
                 limit = safeLimit,
                 search = normalizedSearch,
             )
-        }.mapMemberError("Gagal memuat daftar pengguna.") { envelope ->
+        }.mapMemberError("Gagal memuat daftar karyawan.") { envelope ->
             val items = envelope.data ?: return@mapMemberError RepositoryResult.Error(
                 code = "MEMBERS_FAILED",
-                message = "Gagal memuat daftar pengguna.",
+                message = "Gagal memuat daftar karyawan.",
             )
             val meta = envelope.paginationMeta()
             val mapped = items.map { it.toManagedUser() }
@@ -87,15 +87,15 @@ class V1MemberRepository(
             if (cleanedId.isEmpty()) {
                 return@withContext RepositoryResult.Error(
                     code = CODE_HTTP_404,
-                    message = "Pengguna tidak ditemukan.",
+                    message = "Karyawan tidak ditemukan.",
                     httpStatus = 404,
                 )
             }
             safeApiCall { membersApi.getMember(cleanedId) }
-                .mapMemberError("Data pengguna gagal dimuat.") { envelope ->
+                .mapMemberError("Data karyawan gagal dimuat.") { envelope ->
                     val dto = envelope.data ?: return@mapMemberError RepositoryResult.Error(
                         code = CODE_HTTP_404,
-                        message = "Pengguna tidak ditemukan.",
+                        message = "Karyawan tidak ditemukan.",
                         httpStatus = 404,
                     )
                     RepositoryResult.Success(dto.toManagedUser())
@@ -218,7 +218,7 @@ class V1MemberRepository(
                 .mapMemberError("Data anggota gagal dimuat.") { envelope ->
                     val dto = envelope.data ?: return@mapMemberError RepositoryResult.Error(
                         code = CODE_HTTP_404,
-                        message = "Pengguna tidak ditemukan.",
+                        message = "Karyawan tidak ditemukan.",
                         httpStatus = 404,
                     )
                     RepositoryResult.Success(dto)
@@ -281,7 +281,7 @@ class V1MemberRepository(
     override suspend fun getMemberSessions(userId: String): RepositoryResult<List<DeviceSessionDto>> =
         withContext(ioDispatcher) {
             safeApiCall { membersApi.listMemberSessions(userId) }
-                .mapMemberError("Daftar HP pengguna ini belum bisa dimuat.") { envelope ->
+                .mapMemberError("Daftar HP karyawan ini belum bisa dimuat.") { envelope ->
                     RepositoryResult.Success(envelope.data.orEmpty())
                 }
         }
@@ -326,7 +326,7 @@ class V1MemberRepository(
         if (error.httpStatus == 404 || upperCode == "NOT_FOUND" || upperCode == "MEMBER_NOT_FOUND") {
             return error.copy(
                 code = CODE_HTTP_404,
-                message = "Pengguna tidak ditemukan.",
+                message = "Karyawan tidak ditemukan.",
             )
         }
         val friendly = when (upperCode) {

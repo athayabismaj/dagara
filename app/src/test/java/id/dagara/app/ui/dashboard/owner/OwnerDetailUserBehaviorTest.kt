@@ -104,7 +104,7 @@ class OwnerDetailUserBehaviorTest {
         composeRule.onNodeWithTag("nav-MENU").assertDoesNotExist()
 
         // Hero: avatar dot + role badge, no redundant hero status badge
-        composeRule.onNode(hasText("Detail pengguna") and isHeading()).assertIsDisplayed()
+        composeRule.onNode(hasText("Detail karyawan") and isHeading()).assertIsDisplayed()
         composeRule.onNodeWithText("AP").assertIsDisplayed()
         composeRule.onNodeWithTag("detail-user-name").assertIsDisplayed().assertTextEquals("Andi Pratama")
         composeRule.onNodeWithTag("detail-user-status-dot").assertIsDisplayed()
@@ -245,7 +245,7 @@ class OwnerDetailUserBehaviorTest {
 
         assertEquals(1, activateCount)
         composeRule.onNodeWithTag("detail-user-status").assertTextEquals("Aktif")
-        assertEquals("Pengguna diaktifkan", center.current.value?.notif?.title)
+        assertEquals("Karyawan diaktifkan", center.current.value?.notif?.title)
 
         composeRule.runOnIdle { center.current.value!!.notif.action!!.run() }
         composeRule.waitForIdle()
@@ -281,7 +281,7 @@ class OwnerDetailUserBehaviorTest {
         }
 
         composeRule.onNodeWithTag("detail-user-activate-btn").assertIsNotEnabled()
-        composeRule.onNodeWithText("Butuh internet untuk mengaktifkan pengguna.").assertIsDisplayed()
+        composeRule.onNodeWithText("Butuh internet untuk mengaktifkan karyawan.").assertIsDisplayed()
 
         state = UserDetailUiState(staff = null, isLoading = true)
         composeRule.waitForIdle()

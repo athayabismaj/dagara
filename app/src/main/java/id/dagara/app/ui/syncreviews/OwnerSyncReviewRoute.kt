@@ -23,10 +23,14 @@ fun OwnerSyncReviewRoute(
     onAdjustStock: (productId: String, outletId: String?) -> Unit,
     stockAdjusted: Boolean,
     onStockAdjustedHandled: () -> Unit,
+    /** Tab yang dibuka lebih dulu; `null` = Menunggu. */
+    requestedStatus: String? = null,
     viewModel: OwnerSyncReviewViewModel = viewModel(factory = OwnerSyncReviewViewModel.factory(repository, stockChecker)),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var pickingCustomer by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(requestedStatus) { requestedStatus?.let(viewModel::selectStatus) }
 
     LaunchedEffect(stockAdjusted) {
         if (stockAdjusted) {

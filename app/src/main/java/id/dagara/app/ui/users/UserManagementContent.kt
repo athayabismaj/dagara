@@ -48,7 +48,7 @@ internal fun UserFilterSheet(
         val availableHeight = maxHeight
 
         FilterSheetContainer(
-            title = "Filter pengguna",
+            title = "Filter karyawan",
             isTablet = isTablet,
             availableHeight = availableHeight,
             onDismiss = onDismiss,
@@ -79,7 +79,7 @@ internal fun UserFilterSheet(
             val sectionSpacing = if (isTablet) 24.dp else 28.dp
 
             FilterSection(
-                label = "Peran pengguna",
+                label = "Peran karyawan",
                 columns = 2,
                 modifier = Modifier.testTag("user-filter"),
                 options = UserRoleFilter.entries.map { filter ->

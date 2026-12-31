@@ -251,7 +251,7 @@ class V1PaginationLimitEnforcementTest {
         val errorMsg = vm.uiState.value.errorMessage
         assertNotNull(errorMsg)
         assertFalse(errorMsg!!.contains("limit maksimal 100", ignoreCase = true))
-        assertTrue(errorMsg.contains("memuat daftar pengguna", ignoreCase = true))
+        assertTrue(errorMsg.contains("memuat daftar karyawan", ignoreCase = true))
     }
 
     @Test

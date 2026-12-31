@@ -135,7 +135,7 @@ class AddUserViewModel(
             state.username.isBlank() -> setFormError("Username tidak boleh kosong.")
             passwordError != null -> setFormError(passwordError)
             pinError != null -> setFormError(pinError)
-            selectedRoleId == null -> setFormError("Pilih peran pengguna dulu.")
+            selectedRoleId == null -> setFormError("Pilih peran karyawan dulu.")
             else -> createUser(state = state, roleId = selectedRoleId)
         }
     }
@@ -163,7 +163,7 @@ class AddUserViewModel(
                 is RepositoryResult.Success -> handleCreatedUser(result.data)
                 is RepositoryResult.Error -> setError(result.message)
                 is RepositoryResult.Exception -> {
-                    setError("Pengguna belum berhasil disimpan. Coba lagi.")
+                    setError("Karyawan belum berhasil disimpan. Coba lagi.")
                 }
             }
         }

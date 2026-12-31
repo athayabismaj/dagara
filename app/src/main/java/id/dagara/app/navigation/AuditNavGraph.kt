@@ -314,7 +314,9 @@ private fun OwnerSyncReviewsNavRoute(
     }
 
     val stockAdjusted by entry.savedStateHandle.getStateFlow(STOCK_ADJUSTED_KEY, false).collectAsStateWithLifecycle()
+    val requestedStatus = remember(entry) { entry.savedStateHandle.remove<String>(SYNC_REVIEW_STATUS_KEY) }
     OwnerSyncReviewRoute(
+        requestedStatus = requestedStatus,
         repository = appContainer.ownerSyncReviewRepository,
         stockChecker = remember(appContainer) { appContainer.syncReviewStockChecker() },
         customerRepository = appContainer.customerRepository,

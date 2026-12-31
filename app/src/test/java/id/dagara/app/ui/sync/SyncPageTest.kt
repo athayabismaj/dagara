@@ -28,6 +28,8 @@ import id.dagara.app.data.sync.OtherUserUncertain
 import id.dagara.app.data.repository.CashierSyncItemStatus
 import id.dagara.app.data.repository.CashierSyncItemKind
 import id.dagara.app.data.sync.OfflineSessionAgePolicy
+import id.dagara.app.data.local.model.SyncStatus
+import id.dagara.app.ui.cashier.sync.CashierSyncErrorFormatter
 import id.dagara.app.ui.auth.TenantRecoveryContent
 import id.dagara.app.ui.cashier.sync.CashierSyncUiState
 import id.dagara.app.ui.settings.pages.SettingsPageFrame
@@ -82,7 +84,7 @@ class SyncPageTest {
     fun unsentDataIsCountedExplainedAndSentWithOneButton() {
         show(previewSyncState)
         composeRule.onNodeWithText("3 data belum terkirim").assertIsDisplayed()
-        composeRule.onNodeWithText("Datanya aman di HP ini.", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(KEEP_APP_WARNING).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("sync-send-now").performScrollTo().performClick()
         assertEquals(1, sends)
         composeRule.onNodeWithTag("sync-share-queue-1").performScrollTo().performClick()
@@ -184,6 +186,69 @@ class SyncPageTest {
     }
 
     @Test
+    fun theKeepAppWarningStaysWhileAnythingIsUnsentAndLeavesWhenAllIsSent() {
+        val sent = previewSyncState.items.filter { it.status == CashierSyncItemStatus.SYNCED }
+        var state by mutableStateOf(previewSyncState)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors) {
+                SettingsPageFrame("Sinkronisasi", sidebar = null, colors = LightDagaraColors, onBack = {}) {
+                    SyncPageContent(state, LightDagaraColors, {}, {}, {}, { _, _ -> }, null)
+                }
+            }
+        }
+        fun warnings() = composeRule.onAllNodesWithText(KEEP_APP_WARNING).fetchSemanticsNodes().size
+        val allSent = previewSyncState.copy(items = sent, otherUsersPendingSyncCount = 0, otherUsersUncertain = emptyList())
+
+        assertEquals(1, warnings())
+        CashierSyncItemStatus.entries
+            .filter { it != CashierSyncItemStatus.SYNCED && it != CashierSyncItemStatus.NOT_RECORDED }
+            .forEach { status ->
+                state = allSent.copy(items = listOf(previewSyncState.items.first().copy(status = status)))
+                composeRule.waitForIdle()
+                assertEquals("$status", 1, warnings())
+            }
+        state = allSent.copy(otherUsersPendingSyncCount = 2)
+        composeRule.waitForIdle()
+        assertEquals("data akun lain yang belum terkirim", 1, warnings())
+        state = allSent.copy(otherUsersUncertain = listOf(OtherUserUncertain("Andi", 1, 2)))
+        composeRule.waitForIdle()
+        assertEquals("catatan akun lain yang belum pasti", 1, warnings())
+
+        state = allSent
+        composeRule.waitForIdle()
+        assertEquals(0, warnings())
+    }
+
+    @Test
+    fun theKeepAppAdviceIsWrittenOnlyOnceEvenWithARefusedItem() {
+        val refused = previewSyncState.items.first().copy(
+            failureReason = CashierSyncErrorFormatter.formatReason(SyncStatus.FAILED, null, "VALIDATION_ERROR"),
+        )
+        show(previewSyncState.copy(items = listOf(refused), isServerOnline = false))
+
+        composeRule.onAllNodesWithText("Jangan hapus", substring = true).assertCountEquals(1)
+        composeRule.onNodeWithText("Buka Bantuan & info.", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun theOwnerOpensOldDecisionsFromTheFoldedHistoryEvenWithoutSentData() {
+        show(CashierSyncUiState(isInitialLoading = false, isServerOnline = true), isOwner = true, reviewCount = 0)
+        composeRule.onNodeWithText("Keputusan Perlu ditinjau yang sudah lewat").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("sync-review-history").assertCountEquals(0)
+
+        composeRule.onNodeWithTag("sync-history-toggle").performClick()
+        composeRule.onNodeWithTag("sync-review-history").performScrollTo().performClick()
+        assertEquals(1, reviewsOpened)
+    }
+
+    @Test
+    fun theCashierHistoryHasNoReviewDecisions() {
+        show(previewSyncState)
+        composeRule.onNodeWithTag("sync-history-toggle").performScrollTo().performClick()
+        composeRule.onAllNodesWithTag("sync-review-history").assertCountEquals(0)
+    }
+
+    @Test
     fun cashierHasNoReviewShortcut() {
         show(previewSyncState)
         composeRule.onAllNodesWithTag("sync-reviews").assertCountEquals(0)
@@ -194,7 +259,7 @@ class SyncPageTest {
     fun emptyQueueSaysEverythingWasSent() {
         show(CashierSyncUiState(isInitialLoading = false, isServerOnline = true))
         composeRule.onNodeWithText("Semua data sudah terkirim").assertIsDisplayed()
-        listOf("sync-unsent", "sync-history", "sync-reviews").forEach { composeRule.onAllNodesWithTag(it).assertCountEquals(0) }
+        listOf("sync-unsent", "sync-history", "sync-reviews", "sync-keep-app").forEach { composeRule.onAllNodesWithTag(it).assertCountEquals(0) }
     }
 
     @Test

@@ -100,14 +100,14 @@ internal fun userEmptyStateSpecFor(
             icon = OwnerIcons.Search,
             iconContainerColor = OwnerQuickActionSurface,
             iconTint = OwnerTextMuted,
-            title = "Pengguna tidak ditemukan",
-            description = "Ubah pilihan filter atau tambahkan pengguna baru."
+            title = "Karyawan tidak ditemukan",
+            description = "Ubah pilihan filter atau tambahkan karyawan baru."
         )
         else -> UserEmptySpec(
             icon = OwnerIcons.CustomersEmptyGroup,
             iconContainerColor = SurfaceWhite,
             iconTint = OwnerGreenInk,
-            title = "Belum ada pengguna",
+            title = "Belum ada karyawan",
             description = "Tambahkan akun admin atau kasir untuk mengelola operasional dan hak akses."
         )
     }
@@ -166,7 +166,7 @@ internal fun OwnerUserEmptyScreen(
                     icon = OwnerIcons.Plus,
                     onClick = onAddUserClick,
                     testTag = "user-floating-cta",
-                    contentDescription = "Tambah pengguna",
+                    contentDescription = "Tambah karyawan",
                     isPrimary = true,
                 )
             )
@@ -214,10 +214,10 @@ internal fun UserTopBar(
         searchInputTestTag = "user-search-input",
         searchClearTestTag = "user-search-clear",
         searchPlaceholder = "Cari nama, username, atau email...",
-        searchContentDescription = "Cari pengguna",
-        filterContentDescription = "Filter pengguna",
+        searchContentDescription = "Cari karyawan",
+        filterContentDescription = "Filter karyawan",
         collapsedAddTestTag = "user-collapsed-cta",
-        collapsedAddContentDescription = "Tambah pengguna",
+        collapsedAddContentDescription = "Tambah karyawan",
         modifier = modifier
     )
 }
@@ -229,7 +229,7 @@ internal fun UserSummaryStats(
     isTablet: Boolean = false
 ) {
     OwnerSecondaryHeroSummary(
-        label = "Total pengguna",
+        label = "Total karyawan",
         totalCount = summary.totalUsers,
         unitLabel = "orang",
         totalCountTestTag = "user-total-count",
@@ -338,7 +338,7 @@ internal fun UserEmptyCenteredError(
     onAddUserClick: (() -> Unit)? = null,
     showInlineAddButton: Boolean = false,
 ) {
-    val title = "Gagal memuat daftar pengguna"
+    val title = "Gagal memuat daftar karyawan"
     val detail = message.trim().takeIf {
         it.isNotEmpty() && !it.trimEnd('.').equals(title, ignoreCase = true)
     }
@@ -401,7 +401,7 @@ internal fun UserEmptyCenteredError(
                     .testTag("add-user")
             ) {
                 Text(
-                    text = "Tambah pengguna",
+                    text = "Tambah karyawan",
                     style = ownerTextStyle(
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
@@ -446,7 +446,7 @@ internal fun OwnerUserEmptyPhonePreview() {
                     showAddButton = true,
                     onAddCustomerClick = {},
                     buttonTestTag = "add-user",
-                    buttonLabel = "Tambah pengguna",
+                    buttonLabel = "Tambah karyawan",
                     modifier = if (isTablet) Modifier.widthIn(max = 360.dp) else Modifier
                 )
             }
@@ -486,7 +486,7 @@ internal fun OwnerUserEmptyTabletPreview() {
                     showAddButton = true,
                     onAddCustomerClick = {},
                     buttonTestTag = "add-user",
-                    buttonLabel = "Tambah pengguna",
+                    buttonLabel = "Tambah karyawan",
                     modifier = if (isTablet) Modifier.widthIn(max = 360.dp) else Modifier
                 )
             }
@@ -526,7 +526,7 @@ internal fun OwnerUserSearchEmptyPreview() {
                     showAddButton = true,
                     onAddCustomerClick = {},
                     buttonTestTag = "add-user",
-                    buttonLabel = "Tambah pengguna",
+                    buttonLabel = "Tambah karyawan",
                     modifier = if (isTablet) Modifier.widthIn(max = 360.dp) else Modifier
                 )
             }

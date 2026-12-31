@@ -72,7 +72,7 @@ class OwnerUserEmptyBehaviorTest {
         // Secondary page hides bottom nav
         composeRule.onNodeWithTag("nav-HOME").assertDoesNotExist()
         composeRule.onNodeWithText("Karyawan").assertIsDisplayed()
-        composeRule.onNodeWithText("Total pengguna").assertIsDisplayed()
+        composeRule.onNodeWithText("Total karyawan").assertIsDisplayed()
         composeRule.onNodeWithTag("user-total-count").assertTextEquals("0")
         composeRule.onNodeWithText("Aktif").assertIsDisplayed()
         composeRule.onNodeWithText("Nonaktif").assertIsDisplayed()
@@ -81,7 +81,7 @@ class OwnerUserEmptyBehaviorTest {
         composeRule.onNodeWithTag("user-stat-inactive").assertIsDisplayed()
         composeRule.onNode(hasText("0") and hasParent(hasTestTag("user-stat-inactive"))).assertIsDisplayed()
         composeRule.onAllNodesWithText("0").assertCountEquals(3)
-        composeRule.onNodeWithText("Belum ada pengguna").assertIsDisplayed()
+        composeRule.onNodeWithText("Belum ada karyawan").assertIsDisplayed()
 
         val ctaBounds = composeRule.onNodeWithTag("add-user").getBoundsInRoot()
         assertTrue((ctaBounds.bottom - ctaBounds.top) >= 48.dp)
@@ -106,7 +106,7 @@ class OwnerUserEmptyBehaviorTest {
                         staffMembers = emptyList(),
                         totalStaff = 0L,
                         isLoading = false,
-                        errorMessage = "Terjadi kesalahan saat memuat daftar pengguna. Coba muat ulang.",
+                        errorMessage = "Terjadi kesalahan saat memuat daftar karyawan. Coba muat ulang.",
                     ),
                     isSearchExpanded = false,
                     searchQuery = "",
@@ -133,7 +133,7 @@ class OwnerUserEmptyBehaviorTest {
         composeRule.onNode(hasText("\u2013") and hasParent(hasTestTag("user-stat-inactive"))).assertIsDisplayed()
 
         composeRule.onNodeWithTag("user-error-block").assertIsDisplayed()
-        composeRule.onNodeWithText("Gagal memuat daftar pengguna").assertIsDisplayed()
+        composeRule.onNodeWithText("Gagal memuat daftar karyawan").assertIsDisplayed()
 
         composeRule.onNodeWithTag("user-retry-btn").assertIsDisplayed()
         composeRule.onNodeWithTag("user-retry-btn").performClick()
@@ -184,7 +184,7 @@ class OwnerUserEmptyBehaviorTest {
         composeRule.onNodeWithTag("user-total-count").assertTextEquals("\u2013")
         composeRule.onNodeWithText("orang").assertDoesNotExist()
         composeRule.onNodeWithTag("user-error-block").assertIsDisplayed()
-        composeRule.onNodeWithText("Gagal memuat daftar pengguna").assertIsDisplayed()
+        composeRule.onNodeWithText("Gagal memuat daftar karyawan").assertIsDisplayed()
         composeRule.onNodeWithTag("user-retry-btn").performClick()
         assertEquals(1, retryCount)
         composeRule.onNodeWithTag("add-user").assertIsDisplayed()
@@ -195,6 +195,6 @@ class OwnerUserEmptyBehaviorTest {
         assertEquals("\"agus\" tidak ditemukan", searchSpec.title)
 
         val filterSpec = userEmptyStateSpecFor(searchQuery = "", isFiltered = true)
-        assertEquals("Pengguna tidak ditemukan", filterSpec.title)
+        assertEquals("Karyawan tidak ditemukan", filterSpec.title)
     }
 }

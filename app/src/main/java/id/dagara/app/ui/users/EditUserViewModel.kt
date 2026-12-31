@@ -122,7 +122,7 @@ class EditUserViewModel(
                 is RepositoryResult.Success -> handleLoadedUser(result.data)
                 is RepositoryResult.Error -> setError(result.message, userFinished = true)
                 is RepositoryResult.Exception -> {
-                    setError("Data pengguna belum bisa dimuat. Coba lagi.", userFinished = true)
+                    setError("Data karyawan belum bisa dimuat. Coba lagi.", userFinished = true)
                 }
             }
         }
@@ -147,10 +147,10 @@ class EditUserViewModel(
 
         when {
             state.isSubmitting -> return
-            userId.isNullOrBlank() -> setFormError("Data pengguna belum termuat. Tunggu sebentar, lalu coba lagi.")
+            userId.isNullOrBlank() -> setFormError("Data karyawan belum termuat. Tunggu sebentar, lalu coba lagi.")
             state.fullName.isBlank() -> setFormError("Nama lengkap tidak boleh kosong.")
             state.username.isBlank() -> setFormError("Username tidak boleh kosong.")
-            roleId.isNullOrBlank() -> setFormError("Pilih peran pengguna dulu.")
+            roleId.isNullOrBlank() -> setFormError("Pilih peran karyawan dulu.")
             else -> updateUser(userId = userId, state = state, roleId = roleId)
         }
     }
@@ -178,7 +178,7 @@ class EditUserViewModel(
                 is RepositoryResult.Success -> handleUpdatedUser(result.data)
                 is RepositoryResult.Error -> setError(result.message)
                 is RepositoryResult.Exception -> {
-                    setError("Pengguna belum berhasil diubah. Coba lagi.")
+                    setError("Karyawan belum berhasil diubah. Coba lagi.")
                 }
             }
         }
@@ -210,7 +210,7 @@ class EditUserViewModel(
     private fun handleLoadedUser(user: ManagedUser?) {
         when {
             user == null -> {
-                setError("Pengguna tidak ditemukan. Muat ulang daftar.", userFinished = true)
+                setError("Karyawan tidak ditemukan. Muat ulang daftar.", userFinished = true)
             }
             user.roleName.equals(OWNER_ROLE_NAME, ignoreCase = true) -> {
                 setError("Akun owner tidak ditampilkan di manajemen karyawan.", userFinished = true)
