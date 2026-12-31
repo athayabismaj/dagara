@@ -166,6 +166,7 @@ internal class KasShiftViewModel(
                 onQueued()
                 afterOpening(SENT_LATER)
             }
+            is OpenShiftResult.ShopClosed -> state.update { it.copy(error = shopClosedText(result.nextOpenAt, it.zone)) }
             is OpenShiftResult.Refused -> state.update { it.copy(error = result.message) }
         }
     }

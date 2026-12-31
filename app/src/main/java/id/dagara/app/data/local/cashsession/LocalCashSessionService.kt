@@ -35,6 +35,8 @@ class LocalCashSessionService(
         cashierUserId: String,
         startingCash: BigDecimal,
         openingNote: String? = null,
+        /** Diisi bila shift yang sama mungkin sudah tersimpan lewat jalur online. */
+        clientGeneratedId: String = SyncPayloads.newClientGeneratedId(),
     ): LocalCashSessionResult {
         if (!AppAccessPolicy.canOpenCashSession(roleProvider())) {
             return LocalCashSessionResult.Failed("Hanya kasir yang bisa membuka shift.")
@@ -53,7 +55,7 @@ class LocalCashSessionService(
                 val localId = database.cashSessionDao().upsert(
                     LocalCashSessionEntity(
                         serverId = null,
-                        clientGeneratedId = SyncPayloads.newClientGeneratedId(),
+                        clientGeneratedId = clientGeneratedId,
                         deviceId = deviceId,
                         cashierUserId = cashierUserId.trim(),
                         status = CASH_SESSION_OPEN,

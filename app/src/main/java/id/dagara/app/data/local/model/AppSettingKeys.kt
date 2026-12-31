@@ -76,5 +76,7 @@ object AppSettingKeys {
     const val BUSINESS_HOURS_PREFIX = "business_hours_"
     /** Jawaban server bahwa toko sedang tutup, per toko. Sengaja tidak ikut terhapus saat ganti usaha. */
     const val SHOP_CLOSED_REFUSAL_PREFIX = "shop_closed_refusal_"
+    /** Kiriman Buka shift online yang belum pasti, per kunci. Tidak ikut terhapus saat ganti usaha: tanpa ini shift bisa ganda. */
+    const val ONLINE_SHIFT_OPENING_PREFIX = "online_shift_opening_"
     const val ONBOARDING_FULLSCREEN_SEEN_PREFIX = "onboarding_fullscreen_seen_"
 }

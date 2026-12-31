@@ -2,6 +2,7 @@ package id.dagara.app.data.sync.v1
 
 import android.util.Log
 import androidx.room.withTransaction
+import id.dagara.app.data.cash.OnlineShiftOpenings
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.SyncQueueEntity
 import id.dagara.app.data.local.model.SyncEntityType
@@ -44,8 +45,8 @@ data class V1SyncRunResult(
  *
  * Urutan kirim: pelanggan dulu, lalu waktu kejadian (buka sesi → pengeluaran & checkout →
  * tutup sesi → sesi berikutnya), dengan peringkat ketergantungan sebagai pemutus seri.
- * Payload diambil apa adanya dari `payloadJson` (tidak pernah dibangun ulang; satu-satunya
- * pengecualian adalah [GeneralCustomerFallback]). Item FAILED
+ * Payload diambil apa adanya dari `payloadJson` (tidak pernah dibangun ulang; pengecualiannya
+ * [GeneralCustomerFallback] dan rujukan shift di [OnlineShiftOpenings]). Item FAILED
  * dan IN_REVIEW tidak pernah dihapus, baik otomatis maupun oleh pengguna.
  *
  * Satu item yang terus gagal tidak menahan item lain, tetapi urutan yang saling bergantung tetap
@@ -55,6 +56,7 @@ class V1SyncEngine(
     private val database: TbTerminalDatabase,
     private val apiProvider: () -> SyncV1Api,
     private val deviceId: String,
+    private val onlineOpenings: OnlineShiftOpenings? = null,
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
 ) {
     private val gate = SyncDependencyGate(database)
@@ -113,7 +115,9 @@ class V1SyncEngine(
     private suspend fun send(item: SyncQueueEntity): Pair<SyncQueueEntity, SyncItemOutcome> {
         val sentAt = clockMillis()
         if (item.entityType in SyncEntityType.drawerEntries) database.syncQueueDao().updateFlags(item.id, SentWindow.beforeSending(item, sentAt).flagsJson)
-        val first = post(item, item.payloadJson)
+        val payload = onlineOpenings?.withKnownShift(item.payloadJson) ?: item.payloadJson
+        val sent = post(item, payload)
+        val first = if (item.endpoint() == Endpoint.OPEN) onlineOpenings?.settle(item, sent) ?: sent else sent
         val generalPayload = GeneralCustomerFallback.payloadAfterRefusal(item, first)
         val final = generalPayload?.let { post(item, it) } ?: first
         val answered = if (item.entityType in SyncEntityType.drawerEntries) SentWindow.afterAnswer(item, final, sentAt) else item

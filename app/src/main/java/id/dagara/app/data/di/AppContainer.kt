@@ -13,6 +13,7 @@ import id.dagara.app.data.cash.CashEntryRecorder
 import id.dagara.app.data.cash.CashEntrySubmitter
 import id.dagara.app.data.cash.CashierShiftReader
 import id.dagara.app.data.cash.LastShiftReader
+import id.dagara.app.data.cash.OnlineShiftOpenings
 import id.dagara.app.data.cash.QueuedShiftSender
 import id.dagara.app.data.cash.ShiftActivityReader
 import id.dagara.app.data.cash.ShiftMatcher
@@ -174,6 +175,8 @@ interface AppContainer {
     val storeSettingsRepository: id.dagara.app.data.repository.v1.StoreSettingsRepository
     val documentSettingsRepository: id.dagara.app.data.repository.v1.DocumentSettingsRepository
     val businessHoursStore: id.dagara.app.data.hours.BusinessHoursStore
+    val shopHours: id.dagara.app.data.hours.ShopHours
+    val onlineShiftOpenings: OnlineShiftOpenings
     val businessHoursRepository: id.dagara.app.data.hours.BusinessHoursRepository
     val bankAccountRepository: id.dagara.app.data.repository.v1.BankAccountRepository
     val onboardingRepository: id.dagara.app.data.repository.v1.OnboardingRepository
@@ -572,6 +575,24 @@ class DefaultAppContainer(
             database = localDatabase,
             apiProvider = { networkModule.syncV1Api },
             deviceId = deviceIdProvider.deviceId,
+            onlineOpenings = onlineShiftOpenings,
+        )
+    }
+
+    override val onlineShiftOpenings: OnlineShiftOpenings by lazy {
+        OnlineShiftOpenings(
+            dao = localDatabase.appSettingDao(),
+            apiProvider = { networkModule.cashSessionV1Api },
+            deviceId = deviceIdProvider.deviceId,
+        )
+    }
+
+    override val shopHours: id.dagara.app.data.hours.ShopHours by lazy {
+        id.dagara.app.data.hours.ShopHours(
+            outletId = { currentOutletId() },
+            repository = businessHoursRepository,
+            store = businessHoursStore,
+            clockMillis = trustedOfflineClock::nowMillis,
         )
     }
 

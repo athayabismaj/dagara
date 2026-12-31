@@ -61,6 +61,11 @@ class ActiveShiftFinder(
         return if (onPhone != null && isOnOtherTerminal(session)) onPhone else ActiveShift.OnServer(session, local)
     }
 
+    /** Shift yang baru saja dibuka server disalin ke HP dari jawabannya, supaya langsung bisa dipakai walau internet putus lagi. */
+    suspend fun keep(session: CashSession) {
+        runSuspendCatching { sessions?.mirrorRemoteSession(session, sessions.now()) }
+    }
+
     /** Shift yang ditutup pemilik atau HP lain: hasil hitungannya dari server, bukan tebakan HP ini. */
     private suspend fun copyShiftClosedElsewhere(cashierId: String?) {
         val shiftId = runSuspendCatching { sessions?.getLatestOpenMirroredSession(cashierId) }.getOrNull()?.serverId ?: return
@@ -76,7 +81,7 @@ class ActiveShiftFinder(
     }
 
     /** Shift yang ditutup di HP ini tetapi penutupannya belum sampai; shift baru harus antre di belakangnya. */
-    suspend fun hasOtherUnsentShift(cashierId: String, exceptLocalId: Long): Boolean =
+    suspend fun hasOtherUnsentShift(cashierId: String, exceptLocalId: Long = 0L): Boolean =
         runSuspendCatching { sessions?.hasOtherQueuedSession(cashierId, exceptLocalId) }.getOrNull() == true
 
     /** Dari yang paling lama dibuka. */

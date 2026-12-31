@@ -37,6 +37,8 @@ import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.kasir.shell.KasirTujuan
 import id.dagara.app.ui.kasir.shell.LocalKasirNavigator
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 internal fun KasShiftRoute(user: SessionUser, container: AppContainer, onBack: () -> Unit, onLogout: () -> Unit) {
@@ -132,6 +134,15 @@ private fun AppContainer.kasShiftSignals(user: SessionUser) = KasShiftSignals(
     uncertainInstallmentCount = localDatabase.pendingSubmissionDao().observeUncertainInstallmentCount(user.userId),
 )
 
+private fun AppContainer.shiftHoursGate() = ShiftOpener.HoursGate(
+    hours = shopHours,
+    openings = onlineShiftOpenings,
+    sendQueue = { withTimeoutOrNull(SEND_QUEUE_TIMEOUT) { syncManager.runOnce() } },
+)
+
+/** Kasir sedang menunggu shiftnya terbuka. */
+private val SEND_QUEUE_TIMEOUT = 10.seconds
+
 private fun AppContainer.kasShiftSources(user: SessionUser): KasShiftSources {
     val terminalCode: suspend () -> String? = { terminalReceiptSequenceManager.getCachedTerminalConfig()?.terminalCode }
     val finder = activeShiftFinder(user)
@@ -145,7 +156,7 @@ private fun AppContainer.kasShiftSources(user: SessionUser): KasShiftSources {
                 is TerminalSyncResult.Inactive -> synced.message
                 else -> null
             }
-        }),
+        }, hoursGate = shiftHoursGate(), shopZone = ::businessZone),
         closer = ShiftCloser(cashReconciliationRepository, cashSessionLocalDataSource, localCashSessionService, shiftSender::sendClosing, shiftMatcher),
         matcher = shiftMatcher,
         recorder = cashEntryRecorder,

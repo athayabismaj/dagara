@@ -135,6 +135,13 @@ interface CashSessionV1Api {
     @GET("/api/v1/sales/cash-sessions/active")
     suspend fun getActive(): Response<ApiEnvelope<CashSessionDto?>>
 
+    /** Satu-satunya jalur yang memeriksa jam buka toko. */
+    @POST("/api/v1/sales/cash-sessions/open")
+    suspend fun open(
+        @Body request: OpenCashSessionRequestDto,
+        @Header("X-Device-Id") deviceId: String,
+    ): Response<ApiEnvelope<CashSessionDto>>
+
     @GET("/api/v1/sales/cash-sessions/{id}")
     suspend fun get(@Path("id") id: String): Response<ApiEnvelope<CashSessionDto>>
 

@@ -215,6 +215,15 @@ data class CashSessionDto(
     val updatedAt: String = "",
 )
 
+/** [note] tidak dikirim aplikasi ini; isinya ikut menjadi sidik kiriman, jadi harus sama saat diulang. */
+@Serializable
+data class OpenCashSessionRequestDto(
+    val idempotencyKey: String,
+    val openingCash: Long,
+    val note: String? = null,
+    val managerApprovalId: String? = null,
+)
+
 @Serializable
 data class OutsideHoursPermitDto(
     val id: String,
