@@ -3,6 +3,7 @@ package id.dagara.app.data.local.checkout
 import id.dagara.app.data.local.dao.CashSessionDao
 import id.dagara.app.data.local.database.CustomerLocalDataSource
 import id.dagara.app.data.local.database.ProductLocalDataSource
+import id.dagara.app.data.local.entity.isStockKnown
 import java.math.BigDecimal
 
 class LocalCheckoutLookupService(
@@ -19,6 +20,7 @@ class LocalCheckoutLookupService(
             serverId = product.serverId,
             cogsAtTransaction = product.priceBuy.toBigDecimal(),
             stock = product.stock.toBigDecimal(),
+            isStockKnown = product.isStockKnown,
             baseUnitServerId = product.unitServerId,
             secondaryUnitServerId = product.secondaryUnitServerId,
             secondaryUnitFactor = product.secondaryUnitFactor
@@ -71,7 +73,8 @@ data class LocalCheckoutProductLookup(
     val stock: BigDecimal,
     val baseUnitServerId: String? = null,
     val secondaryUnitServerId: String? = null,
-    val secondaryUnitFactor: BigDecimal? = null
+    val secondaryUnitFactor: BigDecimal? = null,
+    val isStockKnown: Boolean = true,
 )
 
 data class LocalCheckoutCustomerLookup(

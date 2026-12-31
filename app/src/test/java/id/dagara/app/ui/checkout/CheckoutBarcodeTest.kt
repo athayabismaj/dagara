@@ -292,7 +292,7 @@ class CheckoutBarcodeTest {
         vm.scan("SMN-0012")
         vm.scan("SMN-0012")
         assertCart(vm, "SMN-0012" to 1)
-        assertEquals("Stok tinggal 0 pcs · Semen", vm.error())
+        assertEquals("Stok tinggal 1 pcs · Semen", vm.error())
     }
 
     // ---------- 7: mengetik di kolom cari ----------

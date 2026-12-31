@@ -282,6 +282,10 @@ class V1SyncEngineTest {
         val run = engine.runOnce("kasir-1")
         assertEquals(2, run.inReview)
         val waiting = database.syncQueueDao().getByStatus(SyncStatus.IN_REVIEW, 10)
+        assertTrue(
+            "kode masalah hanya ada di log",
+            org.robolectric.shadows.ShadowLog.getLogsForTag(V1SyncEngine.LOG_TAG).any { "OFFLINE_STOCK_CONFLICT" in it.msg },
+        )
         assertEquals(2, waiting.size)
 
         val aCgid = database.transactionDao().getByLocalId(a.transactionLocalId)!!.clientGeneratedId

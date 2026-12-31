@@ -172,12 +172,14 @@ class KasirJualScreenTest {
     // ---------- Daftar produk ----------
 
     @Test
-    fun soldOut_cannotBeTappedOnline_butCanOffline() {
+    fun soldOut_offlineTapStillReachesTheExplanation() {
         show()
         rule.onNodeWithText("Habis", substring = true).assertIsDisplayed()
         rule.onNodeWithTag("kasir-product-batu").assertIsNotEnabled()
         state = state.copy(isOfflineMode = true)
         rule.waitForIdle()
+        rule.onNodeWithText("Habis", substring = true).assertIsDisplayed()
+        // Ketukannya ditolak dengan pop up yang memberi tahu cara memperbarui stok.
         rule.onNodeWithTag("kasir-product-batu").assertIsEnabled()
         tap("kasir-product-batu")
         tap("kasir-product-semen")

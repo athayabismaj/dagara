@@ -1,5 +1,6 @@
 package id.dagara.app.data.sync.v1
 
+import android.util.Log
 import androidx.room.withTransaction
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.local.entity.SyncQueueEntity
@@ -148,6 +149,7 @@ class V1SyncEngine(
     private suspend fun apply(item: SyncQueueEntity, outcome: SyncItemOutcome, acc: V1SyncRunResult): V1SyncRunResult {
         val now = clockMillis()
         val dao = database.syncQueueDao()
+        logProblem(item, outcome)
         return when (outcome) {
             is SyncItemOutcome.Synced -> {
                 database.withTransaction {
@@ -252,6 +254,19 @@ class V1SyncEngine(
                 acc.copy(failed = acc.failed + 1)
             }
         }
+    }
+
+    /** Layar hanya menulis penjelasannya; kodenya dicari di sini. Isi catatan dan data pelanggan tidak ikut ditulis. */
+    private fun logProblem(item: SyncQueueEntity, outcome: SyncItemOutcome) {
+        val code = when (outcome) {
+            is SyncItemOutcome.InReview -> outcome.reasonCode
+            is SyncItemOutcome.RetryItem -> outcome.code
+            is SyncItemOutcome.Transient -> outcome.code
+            is SyncItemOutcome.Paused -> outcome.code
+            is SyncItemOutcome.Failed -> outcome.code
+            is SyncItemOutcome.Synced, is SyncItemOutcome.AuthRequired -> return
+        }
+        runCatching { Log.w(LOG_TAG, "${item.entityType} #${item.id} belum terkirim: kode $code") }
     }
 
     /**
@@ -400,6 +415,7 @@ class V1SyncEngine(
     internal enum class Endpoint { CUSTOMER, OPEN, CLOSE, EXPENSE, CASH_IN, CHECKOUT }
 
     companion object {
+        const val LOG_TAG = "DagaraSync"
         const val REVIEW_ACCEPTED = "ACCEPTED"
         const val REVIEW_DISMISSED = "DISMISSED"
         const val REVIEW_DISMISSED_CODE = "REVIEW_DISMISSED"

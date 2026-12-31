@@ -44,12 +44,15 @@ import id.dagara.app.data.remote.dto.ReadinessDataDto
 import id.dagara.app.data.remote.v1.HealthApi
 import id.dagara.app.data.remote.v1.SyncCheckoutRequestDto
 import id.dagara.app.data.repository.CustomerRepository
+import id.dagara.app.data.repository.PosCatalogRepository
 import id.dagara.app.data.repository.RepositoryResult
 import id.dagara.app.data.repository.v1.V1CashEntryRepository
 import id.dagara.app.data.repository.v1.toOfflineCustomer
 import id.dagara.app.data.sync.BackendHealthMonitor
 import id.dagara.app.data.sync.NetworkConnectivity
 import id.dagara.app.data.sync.OfflineStatusRepository
+import id.dagara.app.data.sync.catalog.CatalogSyncReport
+import id.dagara.app.data.sync.catalog.DeltaSyncOutcome
 import id.dagara.app.data.sync.v1.QueuedSendResult
 import id.dagara.app.data.sync.v1.SyncPayloads
 import id.dagara.app.ui.transaksi.barangmasuk.unusedProxy
@@ -79,8 +82,11 @@ internal class CheckoutPhone(
     val shiftServer: FakeShiftServer? = null,
     val crash: CrashPoint = CrashPoint(),
     val database: TbTerminalDatabase = crashingDatabase(crash),
+    /** Daftar produk Kasir dibaca dari katalog di HP seperti di aplikasi sungguhan. */
+    private val hasCatalog: Boolean = false,
 ) {
     val server = FakeCheckoutServer(catalogPrice = 70_000L)
+    val inventory = FakeStockServer()
     val connectivity = SwitchableConnectivity()
     var crashAfter = 0
     var survived = false
@@ -124,7 +130,18 @@ internal class CheckoutPhone(
         restart()
     }
 
+    private fun syncCatalog() = CatalogSyncReport(
+        listOf("products", "stock").map {
+            if (connectivity.online) DeltaSyncOutcome.Synced(it, false, 0, 0, null) else DeltaSyncOutcome.Failed(it, "NETWORK_UNAVAILABLE", "")
+        },
+        settingsSynced = connectivity.online,
+    )
+
     private suspend fun seed() {
+        if (hasCatalog) LocalAppSettingsDataSource(database.appSettingDao()).run {
+            setDeltaCursor("products", "2026-12-25T03:30:00Z")
+            setDeltaCursor("stock", "2026-12-25T03:32:00Z")
+        }
         database.productDao().upsert(
             LocalProductEntity(
                 serverId = "prod-1", clientGeneratedId = "PROD-1", name = "Semen", sku = "SMN-01",
@@ -167,7 +184,8 @@ internal class CheckoutPhone(
         )
         app = CheckoutViewModel(
             checkoutRepository = server,
-            inventoryRepository = FakeStockServer(),
+            inventoryRepository = inventory,
+            posCatalog = if (hasCatalog) PosCatalogRepository(database.productDao(), database.appSettingDao(), ::syncCatalog, StandardTestDispatcher(test.testScheduler)) else null,
             customerRepository = customerServer,
             cashReconciliationRepository = shiftRepository,
             cashSessionLocalDataSource = sessions,

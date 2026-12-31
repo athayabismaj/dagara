@@ -25,7 +25,6 @@ class MoneyTypeSourceTest {
         "ui/laporan/LaporanModels.kt" to Allowed(4, "Persen margin dan persen perubahan yang hanya ditampilkan"),
         // Bukan uang dan bukan persen uang.
         "data/repository/v1/V1ProductCatalogRepository.kt" to Allowed(2, "Perbandingan stok dengan stok minimum untuk urutan daftar"),
-        "data/repository/CashierSyncRepository.kt" to Allowed(2, "Selisih jam HP dalam menit"),
         "data/telemetry/SentryCrashReporter.kt" to Allowed(1, "Porsi pengiriman laporan kinerja"),
         "ui/dashboard/owner/OwnerFullDataExportSection.kt" to Allowed(3, "Ukuran berkas dalam KB dan MB"),
         "ui/statussinkron/SyncIndicatorState.kt" to Allowed(1, "Kemajuan sinkron, jumlah data"),

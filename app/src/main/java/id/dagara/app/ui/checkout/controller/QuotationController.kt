@@ -112,8 +112,8 @@ internal class QuotationController(
             heldCarts.openHeldCartsSheet()
             notify(CheckoutNotices.QUOTATION_UNCERTAIN)
         } else {
-            heldCarts.resumeHeldCart(parked.id)
-            notify(CheckoutNotices.quotationReopened(quotation.quotationNumber))
+            val isStockShort = heldCarts.resumeHeldCart(parked.id)
+            if (!isStockShort) notify(CheckoutNotices.quotationReopened(quotation.quotationNumber))
         }
         return true
     }
@@ -128,7 +128,7 @@ internal class QuotationController(
 
     private fun merge(conflict: PendingReorderConflict) {
         val order = conflict.order
-        val merged = mergeReorderItemsIntoCart(uiState.value.cartItems, order.plan.items, order.products)
+        val merged = mergeReorderItemsIntoCart(uiState.value.cartItems, order.plan.items, order.products, uiState.value.isOfflineMode)
         order.products.values.forEach { productTracker.remember(it.product) }
         uiState.update { state ->
             val customer = state.selectedCustomer ?: order.customer
@@ -138,6 +138,7 @@ internal class QuotationController(
                 loadedOrderNotice = LoadedOrderNotice(
                     title = "Barang ditambahkan",
                     problems = order.plan.problems + merged.cappedItems.map { "$it: dibatasi stok yang tersedia" },
+                    note = state.stockNote(order.plan.isStockShort || merged.cappedItems.isNotEmpty()),
                 ).takeIf { it.problems.isNotEmpty() },
             ).recalculateCheckoutState(items = merged.items, discount = state.transactionDiscount)
         }
@@ -182,8 +183,12 @@ internal class QuotationController(
     }
 
     private fun showNothingLoaded(title: String, order: LoadedOrder) = uiState.update {
-        it.copy(loadedOrderNotice = LoadedOrderNotice(title, order.plan.problems, note = "Keranjangmu tidak berubah."))
+        it.copy(loadedOrderNotice = LoadedOrderNotice(title, order.plan.problems, note = it.stockNote(order.plan.isStockShort, "Keranjangmu tidak berubah.")))
     }
+
+    /** [other] ditambah cara memperbarui stok bila barangnya kurang saat offline. */
+    private fun CheckoutUiState.stockNote(isStockShort: Boolean, other: String? = null): String? =
+        listOfNotNull(other, "${CheckoutNotices.REFRESH_STOCK}.".takeIf { isStockShort && isOfflineMode }).joinToString(" ").ifEmpty { null }
 
     /** Pesanan baru dengan identitas sendiri. Yang sedang di keranjang diparkir apa adanya, juga yang belum pasti. */
     private fun put(
@@ -202,7 +207,7 @@ internal class QuotationController(
             val notice = LoadedOrderNotice(
                 title = title,
                 problems = order.plan.problems + listOfNotNull(order.customerProblem),
-                note = extraNote,
+                note = state.stockNote(order.plan.isStockShort, extraNote),
                 parkedNote = parkedNote,
             )
             // Bila satu-satunya kabar adalah keranjang lama yang diparkir, cukup pop up.

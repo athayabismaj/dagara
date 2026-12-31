@@ -24,6 +24,7 @@ import id.dagara.app.data.payments.UncertainInstallmentCancellation
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.dto.ReadinessDataDto
 import id.dagara.app.data.remote.v1.HealthApi
+import id.dagara.app.data.repository.CashierClockWarning
 import id.dagara.app.data.repository.CashierClockWarningKind
 import id.dagara.app.data.repository.CashierSyncItemKind
 import id.dagara.app.data.repository.CashierSyncItemStatus
@@ -873,7 +874,7 @@ class CashierSyncRepositoryAndViewModelTest {
     }
 
     @Test
-    fun clockSkewWarningShowsDirectionOnEmptyQueueForNegativeAndPositiveSkews() = runBlocking {
+    fun clockSkewWarningShowsOnEmptyQueueOnlyWhenTheClockIsFarOff() = runBlocking {
         withTimeout(10_000L) {
             var wallMillis = fakeClockMillis
             val elapsedMillis = 100_000L
@@ -888,7 +889,7 @@ class CashierSyncRepositoryAndViewModelTest {
                 requestElapsedMillis = 100_000L,
                 responseElapsedMillis = 100_000L,
             )
-            val debugRepo = CashierSyncRepository(
+            val repo = CashierSyncRepository(
                 offlineStatusRepository = offlineStatusRepository,
                 syncQueueDao = database.syncQueueDao(),
                 cashSessionDao = database.cashSessionDao(),
@@ -902,37 +903,21 @@ class CashierSyncRepositoryAndViewModelTest {
                 monotonicClockMillis = { elapsedMillis },
                 bootCountProvider = { 1L },
                 trustedOfflineClock = trustedClock,
-                isDebugBuild = true,
                 ioDispatcher = testDispatcher,
             )
 
-            // -60 minutes skew on empty queue
-            wallMillis = fakeClockMillis - 60L * 60_000L
-            debugRepo.notifyClockCheck()
-            val minusOneHour = debugRepo.observeSnapshot().first {
-                it.clockWarning?.message?.contains("lebih lambat 60 menit") == true
+            suspend fun warningAt(skewMinutes: Long, isShown: Boolean): CashierClockWarning? {
+                wallMillis = fakeClockMillis + skewMinutes * 60_000L
+                repo.notifyClockCheck()
+                return repo.observeSnapshot().first { (it.clockWarning != null) == isShown }.clockWarning
             }
-            assertTrue(minusOneHour.items.isEmpty())
-            assertEquals(CashierClockWarningKind.DEVICE_CLOCK_SKEWED, minusOneHour.clockWarning?.kind)
-            assertTrue(minusOneHour.debugClockInfo?.contains("-60 menit") == true)
-
-            // -23 hours (-1380 minutes) skew on empty queue
-            wallMillis = fakeClockMillis - 23L * 60L * 60_000L
-            debugRepo.notifyClockCheck()
-            val minus23Hours = debugRepo.observeSnapshot().first {
-                it.clockWarning?.message?.contains("lebih lambat 1380 menit") == true
+            listOf(-60L, -23L * 60L, 60L).forEach { skewMinutes ->
+                val warning = warningAt(skewMinutes, isShown = true)
+                assertEquals(CashierClockWarningKind.DEVICE_CLOCK_SKEWED, warning?.kind)
+                assertEquals("Jam HP ini tidak tepat. Betulkan di pengaturan HP.", warning?.message)
+                // Selisih kecil tidak mengganggu kasir.
+                assertEquals(null, warningAt(1L, isShown = false))
             }
-            assertTrue(minus23Hours.items.isEmpty())
-            assertTrue(minus23Hours.debugClockInfo?.contains("-1380 menit") == true)
-
-            // +60 minutes skew on empty queue
-            wallMillis = fakeClockMillis + 60L * 60_000L
-            debugRepo.notifyClockCheck()
-            val plusOneHour = debugRepo.observeSnapshot().first {
-                it.clockWarning?.message?.contains("lebih cepat 60 menit") == true
-            }
-            assertTrue(plusOneHour.items.isEmpty())
-            assertTrue(plusOneHour.debugClockInfo?.contains("+60 menit") == true)
         }
     }
 
@@ -976,7 +961,6 @@ class CashierSyncRepositoryAndViewModelTest {
                 monotonicClockMillis = { elapsedMillis },
                 bootCountProvider = { 1L },
                 trustedOfflineClock = resumedClock,
-                isDebugBuild = true,
                 ioDispatcher = testDispatcher,
             )
             val runner = FakeCashierSyncRunner()
@@ -993,8 +977,7 @@ class CashierSyncRepositoryAndViewModelTest {
                 val resumedState = viewModel.uiState.first {
                     !it.isInitialLoading && it.clockWarning?.kind == CashierClockWarningKind.DEVICE_CLOCK_SKEWED
                 }
-                assertTrue(resumedState.clockWarning?.message?.contains("lebih lambat 60 menit") == true)
-                assertTrue(resumedState.debugClockInfo?.contains("-60 menit") == true)
+                assertEquals("Jam HP ini tidak tepat. Betulkan di pengaturan HP.", resumedState.clockWarning?.message)
             } finally {
                 store.clear()
             }
@@ -1204,7 +1187,6 @@ class CashierSyncRepositoryAndViewModelTest {
                 monotonicClockMillis = { elapsedMillis },
                 bootCountProvider = { 1L },
                 trustedOfflineClock = trustedClock,
-                isDebugBuild = true,
                 ioDispatcher = testDispatcher,
             )
 
@@ -1220,7 +1202,6 @@ class CashierSyncRepositoryAndViewModelTest {
                 val viewModel = ViewModelProvider(store, vmFactory)[CashierSyncViewModel::class.java]
                 val initial = viewModel.uiState.first { !it.isInitialLoading }
                 assertEquals(null, initial.clockWarning)
-                assertTrue(initial.debugClockInfo?.contains("+0 menit") == true)
 
                 // Move device clock +1 hour forward and trigger tick/broadcast WITHOUT recreating ViewModel
                 wallMillis = fakeClockMillis + 3_600_000L
@@ -1230,31 +1211,9 @@ class CashierSyncRepositoryAndViewModelTest {
                     it.clockWarning?.kind == CashierClockWarningKind.DEVICE_CLOCK_SKEWED
                 }
                 assertEquals(CashierClockWarningKind.DEVICE_CLOCK_SKEWED, skewed.clockWarning?.kind)
-                assertTrue(skewed.debugClockInfo?.contains("+60 menit") == true)
             } finally {
                 store.clear()
             }
-
-            // Release build hides debugClockInfo completely
-            val releaseRepo = CashierSyncRepository(
-                offlineStatusRepository = offlineStatusRepository,
-                syncQueueDao = database.syncQueueDao(),
-                cashSessionDao = database.cashSessionDao(),
-                transactionDao = database.transactionDao(),
-                cashExpenseDao = database.cashExpenseDao(),
-                pendingSubmissionDao = database.pendingSubmissionDao(),
-                localAppSettingsDataSource = settings,
-                activeUserIdFlow = sessionManager.activeUserIdFlow,
-                activeUserIdProvider = { sessionManager.resolveOwnerUserId() },
-                clockMillis = { wallMillis },
-                monotonicClockMillis = { elapsedMillis },
-                bootCountProvider = { 1L },
-                trustedOfflineClock = trustedClock,
-                isDebugBuild = false,
-                ioDispatcher = testDispatcher,
-            )
-            val releaseSnapshot = releaseRepo.observeSnapshot().first()
-            assertEquals(null, releaseSnapshot.debugClockInfo)
         }
     }
 
@@ -1281,7 +1240,6 @@ class CashierSyncRepositoryAndViewModelTest {
                 monotonicClockMillis = { fakeClockMillis },
                 bootCountProvider = { 1L },
                 trustedOfflineClock = uncalibratedClock,
-                isDebugBuild = true,
                 ioDispatcher = testDispatcher,
             )
 
@@ -1289,7 +1247,6 @@ class CashierSyncRepositoryAndViewModelTest {
             val onlineSnapshot = repo.observeSnapshot().first { it.isServerOnline }
             assertEquals(CashierClockWarningKind.NOT_CALIBRATED_ONLINE, onlineSnapshot.clockWarning?.kind)
             assertEquals("Jam HP ini belum dicocokkan. Sambungkan internet.", onlineSnapshot.clockWarning?.message)
-            assertEquals("Selisih jam HP vs server: belum terkalibrasi", onlineSnapshot.debugClockInfo)
 
             healthMonitor.markUnreachable()
             val offlineSnapshot = repo.observeSnapshot().first { !it.isServerOnline }

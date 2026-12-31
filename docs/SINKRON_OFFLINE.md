@@ -11,6 +11,19 @@ diputuskan dari status HTTP, `error.code`, dan `details.retryable`, tidak pernah
   diterima dan penjualannya tercatat dua kali.
 - Isi kiriman mentah hanya bisa dibagikan dari build debug. Pengguna mendapat ringkasan tanpa data pelanggan.
 
+- Layar hanya menulis penjelasan sehari-hari. `error.code`-nya ada di log (`adb logcat -s DagaraSync`) dan di teks "Bagikan ringkasan".
+
+## Batas stok saat offline
+
+- Menjual melebihi stok dilarang, sama seperti saat online. Batasnya stok terakhir di HP, yang sudah dikurangi penjualan yang belum
+  terkirim (`UnsentStockReader`), jadi penjualan itu tidak terpotong dua kali setelah terkirim. Semua satuan barang yang sama digabung.
+- Aturannya hanya di `ui/checkout/StockLimit.kt`: dipakai saat barang masuk atau jumlahnya berubah, saat transaksi parkir, nota lama, atau
+  penawaran dimuat, dan sekali lagi saat menekan bayar. Penjualan yang sudah tersimpan di HP tidak pernah diperiksa ulang atau diubah.
+- Dua HP yang sama-sama offline masih bisa menjual barang yang sama. Kekurangannya baru diketahui server, jadi "Stok kurang" tetap ada
+  di "Perlu ditinjau".
+- Barang yang stoknya belum pernah diterima HP (`stockUpdatedAt` kosong dan stok 0) tetap bisa dijual saat offline. Saat online server
+  menolaknya, jadi HP juga menolaknya.
+
 ## Urutan dan jeda
 
 | Keadaan | Yang dilakukan aplikasi |
@@ -41,7 +54,7 @@ Yang saling bergantung tetap berurutan (`SyncDependencyGate`):
 | Peran kasir berubah (403) | Tidak | Pemilik mengembalikan peran, lalu coba lagi |
 | Harga, satuan, pajak, diskon manual | Ya | "Terima": dicatat memakai nilai kasir |
 | Waktu tidak cocok, shift terlalu lama | Ya | "Terima": konfirmasi menampilkan tanggal yang dipakai server |
-| Stok kurang | Ya | Pemilik menyesuaikan stok dari tautan di rincian, lalu "Terima" |
+| Stok kurang (misalnya dua HP offline menjual barang yang sama) | Ya | Pemilik menyesuaikan stok dari tautan di rincian, lalu "Terima" |
 | Perangkat dinonaktifkan | Ya | Pemilik mengaktifkan lagi bila perlu, lalu "Terima" |
 | Tutup shift, padahal sudah ditutup di server | Ya | Pemilik memilih "Terima" atau "Jangan catat" |
 | Pelanggan baru ditolak karena isinya | Tidak | Dicegah saat mengetik. Yang terlanjur tersimpan belum bisa diperbaiki di aplikasi |
@@ -100,7 +113,7 @@ Kiriman langsung yang jawabannya hilang (penjualan, kas, bayar dan batal bayar p
 barang masuk dan pembatalannya, sesuaikan stok, simpan produk) disimpan di `pending_submissions` tanpa batas waktu. Hanya
 jawaban server lewat "Periksa lagi" yang menghapusnya. Umurnya dihitung dari kiriman pertama.
 
-- Halaman Sinkronisasi menulis "sudah N hari" setelah lewat sehari, beserta tempat menekan "Periksa lagi".
+- Halaman Pengiriman data menulis "sudah N hari" setelah lewat sehari, beserta tempat menekan "Periksa lagi".
 - Pemilik juga melihat akun mana di HP itu yang masih punya catatan lama: nama, jumlah, dan umur terlama, tanpa isinya.
   Catatan di HP lain tidak terlihat dari sini, karena server tidak pernah menerimanya.
 - Server mengingat kunci kiriman 30 hari. Sesudahnya penolakan atau galat 500 tidak membuktikan apa pun, jadi "Periksa lagi"

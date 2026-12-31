@@ -20,7 +20,7 @@ class OwnerSettingsMenuTest {
             linkedMapOf(
                 "Toko" to listOf("Identitas toko", "Pajak", "Pembayaran", "Tampilan struk", "Faktur & surat jalan", "Aturan kasir"),
                 "Karyawan & perangkat" to listOf("Pengguna & akses", "Perangkat kasir", "Perangkat & printer", "Riwayat aktivitas"),
-                "Data" to listOf("Sinkronisasi", "Perlu ditinjau", "Impor data", "Ekspor data"),
+                "Data" to listOf("Pengiriman data", "Perlu ditinjau", "Impor data", "Ekspor data"),
                 "Akun" to listOf("Profil", "Sesi login aktif"),
                 "Bantuan" to listOf("Bantuan & dukungan", "Panduan memulai", "Tentang Dagara"),
                 "Tindakan berbahaya" to listOf("Keluar semua perangkat"),

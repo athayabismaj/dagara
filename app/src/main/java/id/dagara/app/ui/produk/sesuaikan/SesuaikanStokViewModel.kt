@@ -399,7 +399,7 @@ internal class SesuaikanStokViewModel(
     private fun syncNotice(unsent: UnsentSales, result: SyncResult): AdjustNotice? {
         if (unsent.isEmpty) return null
         val message = unsentGuide(unsent) ?: when (result) {
-            is SyncResult.Success -> "Ada penjualan yang ditolak. Buka Sinkronisasi untuk melihat sebabnya."
+            is SyncResult.Success -> "Ada penjualan yang ditolak. Buka Pengiriman data untuk melihat sebabnya."
             else -> "Belum terkirim. Coba lagi sebentar lagi."
         }
         return AdjustNotice("Penjualannya belum terkirim", message, isWarning = true)

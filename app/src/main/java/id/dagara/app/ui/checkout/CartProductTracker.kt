@@ -3,7 +3,6 @@ package id.dagara.app.ui.checkout
 import id.dagara.app.data.local.database.ProductLocalDataSource
 import id.dagara.app.data.local.entity.LocalProductEntity
 import id.dagara.app.data.repository.v1.toProductStock
-import java.math.BigDecimal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +31,7 @@ internal class CartProductTracker(
     }
 
     fun find(productId: String): Product? = uiState.value.run {
-        cartProducts[productId]?.takeIf { it.isStockKnown }?.product
+        cartProducts[productId]?.product?.takeIf { it.isStockKnown }
             ?: products.firstOrNull { it.productId == productId }
             ?: remembered[productId]
     }
@@ -59,6 +58,12 @@ internal class CartProductTracker(
         if (ids.isNotEmpty()) productLocalDataSource?.observeByServerIds(ids)?.first()?.let { apply(it.toCartProducts()) }
     }
 
+    /** Barang di keranjang yang melebihi stok saat ini juga, dibaca langsung dari katalog di HP. */
+    suspend fun findShortage(): Product? {
+        reload()
+        return uiState.value.firstStockShortage(::find)
+    }
+
     private fun apply(live: Map<String, CartProduct>) = uiState.update { state ->
         val known = if (state.cartProducts == live) state else state.copy(cartProducts = live)
         if (known.catalog.isLocal) known.withLatestPrices(live.filterValues { it.isActive }, storeDate(clockMillis())) else known
@@ -72,8 +77,6 @@ private fun CheckoutUiState.orderedProductIds(): List<String> =
 data class CartProduct(
     val product: Product,
     val isActive: Boolean,
-    /** `false` bila stoknya belum pernah diterima, supaya angka 0 bawaan tidak dianggap stok habis. */
-    val isStockKnown: Boolean = true,
 )
 
 private fun List<LocalProductEntity>.toCartProducts(): Map<String, CartProduct> =
@@ -82,5 +85,4 @@ private fun List<LocalProductEntity>.toCartProducts(): Map<String, CartProduct> 
 internal fun LocalProductEntity.toCartProduct() = CartProduct(
     product = toProductStock().toCheckoutProduct(),
     isActive = isActive && deletedAt == null,
-    isStockKnown = stockUpdatedAt != null || stock.toBigDecimal().compareTo(BigDecimal.ZERO) != 0,
 )

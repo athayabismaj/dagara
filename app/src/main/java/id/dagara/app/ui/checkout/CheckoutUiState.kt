@@ -239,6 +239,8 @@ data class Product(
     val catalogDiscountType: String? = null,
     val catalogDiscountValue: BigDecimal? = null,
     val minStock: BigDecimal = BigDecimal.ZERO,
+    /** `false` bila stoknya belum pernah diterima, supaya angka 0 bawaan tidak dianggap stok habis. */
+    val isStockKnown: Boolean = true,
 )
 
 data class CartItem(

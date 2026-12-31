@@ -81,7 +81,7 @@ class OfflineCheckoutAssemblyTest {
         ).recalculateCheckoutState(listOf(semen(3)), null)
 
     @Test
-    fun zeroLocalStock_doesNotBlockOfflineSale() = runBlocking {
+    fun productWithoutStockRecord_canStillBeSoldOffline() = runBlocking {
         val result = assembler.build(state())
         assertTrue(result is LocalCheckoutCommandBuildResult.Success)
         val command = (result as LocalCheckoutCommandBuildResult.Success).command

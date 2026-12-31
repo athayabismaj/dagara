@@ -117,7 +117,7 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
             "Data",
             AppCapability.SYNC to OwnerSettingsRowModel(
                 id = OwnerSettingsItemId.SYNC,
-                title = "Sinkronisasi",
+                title = "Pengiriman data",
                 subtitle = "Data HP ini yang belum terkirim",
                 icon = OwnerIcons.SyncArrows,
                 badgeText = if (state.isSynced) "Terkirim" else "Menunggu",

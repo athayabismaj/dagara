@@ -6,6 +6,7 @@ import id.dagara.app.ui.checkout.CartItem
 import id.dagara.app.ui.checkout.CheckoutUiState
 import id.dagara.app.ui.checkout.PosCatalogUiState
 import id.dagara.app.ui.checkout.Product
+import id.dagara.app.ui.checkout.StockLimit
 import id.dagara.app.ui.checkout.productKindCount
 import id.dagara.app.ui.checkout.toQuantityText
 import id.dagara.app.ui.transaksi.barangmasuk.parseInstant
@@ -42,8 +43,8 @@ private fun CartItem.amountWithUnit(): String = "${quantity.toQuantityText()} ${
 internal data class CartProblem(val productId: String, val message: String, val isShortage: Boolean = true)
 
 /**
- * Barang yang sudah dinonaktifkan pemilik, dan barang yang jumlahnya melebihi stok. Saat offline stok di HP bukan
- * patokan, jadi hanya yang nonaktif yang menghalangi. Barang yang datanya belum dikenal HP diperiksa oleh server.
+ * Barang yang sudah dinonaktifkan pemilik, dan barang yang jumlahnya melebihi [StockLimit], juga saat offline. Barang yang
+ * datanya belum dikenal HP diperiksa oleh server.
  */
 internal fun CheckoutUiState.cartProblems(): List<CartProblem> =
     cartItems.groupBy { it.productId }.mapNotNull { (productId, rows) ->
@@ -53,7 +54,7 @@ internal fun CheckoutUiState.cartProblems(): List<CartProblem> =
         val stock = known.product.stockQty
         when {
             !known.isActive -> CartProblem(productId, "$name sudah tidak dijual. Hapus dari keranjang.", isShortage = false)
-            isOfflineMode || !known.isStockKnown || needed <= stock -> null
+            !StockLimit.isExceeded(known.product, needed) -> null
             stock.signum() <= 0 -> CartProblem(productId, "Stok $name habis. Hapus dari keranjang.")
             else -> CartProblem(
                 productId,
@@ -129,9 +130,11 @@ internal fun Product.stockLevel(): StockLevel = when {
     else -> StockLevel.AVAILABLE
 }
 
-/** "Stok 40", atau "Habis" bila tidak bisa dijual. Saat offline stok 0 tetap bisa dijual. */
+internal fun Product.isSoldOut(isOffline: Boolean): Boolean = StockLimit.toAdd(this, isOffline)?.signum() == 0
+
+/** "Stok 40", atau "Habis" bila tidak bisa dijual. Barang yang stoknya belum pernah dicatat tetap bisa dijual saat offline. */
 internal fun Product.stockText(isOffline: Boolean): String =
-    if (stockLevel() == StockLevel.EMPTY && !isOffline) "Habis" else "Stok ${stockQty.toQuantityText()}"
+    if (isSoldOut(isOffline)) "Habis" else "Stok ${stockQty.coerceAtLeast(BigDecimal.ZERO).toQuantityText()}"
 
 /** Tulisan umur data; hanya tampil bila HP offline atau sinkron terakhir gagal. */
 internal fun PosCatalogUiState.freshnessText(isOffline: Boolean, now: Instant, zone: ZoneId): String? {

@@ -152,7 +152,7 @@ internal fun CheckoutUiState.withOrderSold(orderId: String, sale: CompletedSale?
     val note = heldCarts.firstOrNull { it.id == orderId }?.note
     val receipt = sale?.receiptNumber?.takeIf(String::isNotEmpty)
     return copy(
-        products = products.withSoldStockDeducted(soldBaseQuantities(itemsOfOrder(orderId))),
+        products = productsAfterSaleOf(itemsOfOrder(orderId)),
         heldCarts = heldCarts.filterNot { it.id == orderId },
         uncertainOrderIds = remainingUncertain,
         isHeldCartsSheetOpen = false,

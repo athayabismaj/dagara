@@ -159,7 +159,7 @@ class SyncButtonBehaviorTest {
     }
 
     @Test
-    fun conflictsShowALinkToSinkronisasiInsteadOfAUselessRetry() {
+    fun conflictsShowALinkToPengirimanDataInsteadOfAUselessRetry() {
         setPhone(
             SyncIndicatorState(
                 mode = SyncButtonMode.FAILED,
@@ -172,7 +172,7 @@ class SyncButtonBehaviorTest {
         composeRule.onNodeWithTag(SYNC_BUTTON_TAG).performClick()
         composeRule.onNodeWithText("2 perubahan belum terkirim.").assertExists()
         composeRule.onNodeWithTag(SYNC_BOX_RETRY_TAG).assertDoesNotExist()
-        composeRule.onNodeWithText("Lihat di Sinkronisasi").performClick()
+        composeRule.onNodeWithText("Lihat di Pengiriman data").performClick()
         assertEquals(1, openedSyncPage)
         assertEquals(0, retries)
         assertTrue(!controller.boxOpen)

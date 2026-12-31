@@ -124,7 +124,7 @@ internal fun ColumnScope.HelpContent(
                 "Datanya aman di HP ini. Jangan hapus aplikasi, jangan hapus data aplikasi, dan jangan catat ulang penjualannya.",
                 colors,
             )
-            SettingsOutlineButton("Buka Sinkronisasi", onSyncClick, colors, Modifier.fillMaxWidth().testTag("help-open-sync"))
+            SettingsOutlineButton("Buka Pengiriman data", onSyncClick, colors, Modifier.fillMaxWidth().testTag("help-open-sync"))
         }
     }
 

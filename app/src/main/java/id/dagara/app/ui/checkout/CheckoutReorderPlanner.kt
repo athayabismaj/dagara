@@ -14,6 +14,8 @@ data class CheckoutReorderPlan(
     val skippedItems: List<String> = emptyList(),
     val adjustedItems: List<String> = emptyList(),
     val priceUpdatedItems: List<String> = emptyList(),
+    /** Ada barang yang dilewati atau dikurangi karena stoknya. */
+    val isStockShort: Boolean = false,
 ) {
     /** Kalimat untuk setiap barang yang tidak dimuat atau jumlahnya berubah. */
     val problems: List<String> get() = skippedItems + adjustedItems
@@ -24,12 +26,14 @@ internal fun buildCheckoutReorderPlan(
     resolvedProducts: Map<String, ReorderResolvedProduct>,
     /** Harga RAB per produk dan satuan; kosong untuk beli lagi dari nota. */
     quotationPrices: Map<Pair<String, String>, QuotationLinePrice> = emptyMap(),
+    isOffline: Boolean = false,
 ): CheckoutReorderPlan {
     if (transactionItems.isEmpty()) {
         return CheckoutReorderPlan(items = emptyList())
     }
 
-    val remainingStockByProduct = mutableMapOf<String, BigDecimal>()
+    val remainingStockByProduct = mutableMapOf<String, BigDecimal?>()
+    var isStockShort = false
     val resultItems = mutableListOf<CartItem>()
     val skipped = mutableListOf<String>()
     val adjusted = mutableListOf<String>()
@@ -50,7 +54,7 @@ internal fun buildCheckoutReorderPlan(
 
         val product = resolved.product
         val availableStock = remainingStockByProduct.getOrPut(product.productId) {
-            product.stockQty.coerceAtLeast(BigDecimal.ZERO)
+            StockLimit.toAdd(product, isOffline)
         }
         val secondaryFactor = product.secondaryUnitFactor?.takeIf {
             it > BigDecimal.ONE && !product.secondaryUnitId.isNullOrBlank() && txItem.unitId == product.secondaryUnitId
@@ -58,7 +62,8 @@ internal fun buildCheckoutReorderPlan(
         val isSecondary = secondaryFactor != null
         val unitFactor = secondaryFactor ?: BigDecimal.ONE
         val requestedQty = txItem.quantity.takeIf { it.signum() > 0 }?.asCartQuantity() ?: BigDecimal.ONE
-        val acceptedQty = fitQuantityToStock(requestedQty, availableStock, unitFactor)
+        val acceptedQty = if (availableStock == null) requestedQty else fitQuantityToStock(requestedQty, availableStock, unitFactor)
+        if (acceptedQty < requestedQty) isStockShort = true
         if (acceptedQty.signum() <= 0) {
             skipped += "${product.name}: stok habis, tidak dimuat"
             return@forEachIndexed
@@ -68,7 +73,7 @@ internal fun buildCheckoutReorderPlan(
             val unit = txItem.unitName.orEmpty().trim()
             adjusted += "${product.name}: ${requestedQty.toQuantityText()} → ${"${acceptedQty.toQuantityText()} $unit".trim()} (stok tidak cukup)"
         }
-        remainingStockByProduct[product.productId] = availableStock.subtract(acceptedQty.multiply(unitFactor))
+        remainingStockByProduct[product.productId] = availableStock?.subtract(acceptedQty.multiply(unitFactor))
 
         val quotedPrice = quotationPrices[txItem.productId to txItem.unitId]?.copy(isSecondaryUnit = isSecondary)
         val catalogUnitPrice = product.unitPrice.unitPriceFor(unitFactor)
@@ -125,6 +130,7 @@ internal fun buildCheckoutReorderPlan(
         skippedItems = skipped.distinct(),
         adjustedItems = adjusted,
         priceUpdatedItems = priceUpdated.distinct(),
+        isStockShort = isStockShort,
     )
 }
 
@@ -137,12 +143,13 @@ internal fun mergeReorderItemsIntoCart(
     existingItems: List<CartItem>,
     incomingItems: List<CartItem>,
     resolvedProducts: Map<String, ReorderResolvedProduct>,
+    isOffline: Boolean = false,
 ): MergeReorderResult {
     val merged = existingItems.toMutableList()
     val capped = mutableListOf<String>()
 
     incomingItems.forEach { incoming ->
-        val stockLimit = resolvedProducts[incoming.productId]?.product?.stockQty?.coerceAtLeast(BigDecimal.ZERO)
+        val stockLimit = resolvedProducts[incoming.productId]?.product?.let { StockLimit.toAdd(it, isOffline) }
         val currentlyConsumedBase = merged
             .filter { it.productId == incoming.productId }
             .fold(BigDecimal.ZERO) { acc, item -> acc.add(item.equivalentBaseQuantityBigDecimal) }

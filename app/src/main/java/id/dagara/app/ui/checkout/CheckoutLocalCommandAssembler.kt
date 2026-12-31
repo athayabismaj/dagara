@@ -99,7 +99,7 @@ internal class CheckoutLocalCommandAssembler(
                 return LocalCheckoutCommandBuildResult.Failed(unitResolution.reason)
             }
             unitResolution as OfflineItemUnitResolution.Success
-            // Stok lokal TIDAK memblokir penjualan offline: konflik stok diputuskan server (IN_REVIEW).
+            // Batas stok ([StockLimit]) sudah diperiksa sebelum ini. HP lain bisa menjual barang yang sama; itu diputuskan server.
             resolvedUnits += LocalCheckoutProductLookupAndUnit(productLookup, unitResolution) to cartItem
         }
 

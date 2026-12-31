@@ -51,11 +51,11 @@ internal fun CheckoutUiState.withLatestPrices(latest: Map<String, CartProduct>, 
 
 /**
  * Kurangi jumlah yang melebihi stok saat pesanan dimuat lagi. Barang yang stoknya habis dibiarkan supaya tidak hilang diam-diam;
- * kasir melihatnya bertanda kurang. Saat offline stok di HP bukan patokan, jadi tidak ada yang dikurangi.
+ * kasir melihatnya bertanda kurang.
  */
 internal fun CheckoutUiState.withQuantitiesFittedToStock(): CheckoutUiState {
-    if (hasAmbiguousCheckout || isLoading || isOfflineMode) return this
-    val left = cartProducts.filterValues { it.isStockKnown && it.isActive }.mapValues { it.value.product.stockQty }.toMutableMap()
+    if (hasAmbiguousCheckout || isLoading) return this
+    val left = cartProducts.filterValues { it.isActive }.mapValues { StockLimit.of(it.value.product) }.toMutableMap()
     val items = cartItems.map { item ->
         val available = left[item.productId] ?: return@map item
         val fitting = fitQuantityToStock(item.quantity, available, item.unitFactor)

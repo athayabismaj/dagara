@@ -51,11 +51,12 @@ internal class OrderSourceLoader(
             }
         }
         val (customer, problem) = findCustomer(customerId, customerName)
-        return LoadedOrder(buildCheckoutReorderPlan(items, products, quotationPrices), customer, problem, products)
+        return LoadedOrder(buildCheckoutReorderPlan(items, products, quotationPrices, uiState.value.isOfflineMode), customer, problem, products)
     }
 
     private suspend fun ProductDetail.toResolved(shown: Product?): ReorderResolvedProduct {
         val stock = stock
+        val cached = if (stock == null && shown == null) localLookup?.findProductByServerId(product.id) else null
         return ReorderResolvedProduct(
             product = Product(
                 productId = product.id,
@@ -65,7 +66,8 @@ internal class OrderSourceLoader(
                 barcode = product.sku,
                 unitName = stock?.unitName ?: shown?.unitName.orEmpty(),
                 categoryName = stock?.categoryName ?: shown?.categoryName.orEmpty(),
-                stockQty = stock?.quantity ?: shown?.stockQty ?: localLookup?.findProductByServerId(product.id)?.stock ?: BigDecimal.ZERO,
+                stockQty = stock?.quantity ?: shown?.stockQty ?: cached?.stock ?: BigDecimal.ZERO,
+                isStockKnown = stock?.isStockKnown ?: shown?.isStockKnown ?: cached?.isStockKnown ?: false,
                 secondaryUnitId = product.secondaryUnitId,
                 secondaryUnitName = stock?.secondaryUnitName ?: shown?.secondaryUnitName,
                 secondaryUnitFactor = product.secondaryUnitFactor,

@@ -151,7 +151,7 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 
 | Pakai | Jangan pakai | Catatan |
 |---|---|---|
-| Sinkronisasi | Sync, Sinkron Data, Status data, Antrean Sync | Nama halaman dan menu untuk kedua peran. |
+| Pengiriman data | Sinkronisasi, Sync, Sinkron Data, Status data, Antrean Sync | Nama halaman dan menu untuk kedua peran. |
 | Belum terkirim (n) / Terkirim | Pending sync, Menunggu sync, Tersinkron | Status data di perangkat. |
 | Perlu ditinjau | Konflik, Sync review | Data yang ditolak server dan butuh keputusan pemilik. |
 | Offline / Online | Terputus dari cloud, Tersambung cloud server | Kata serapan yang dipahami toko. |

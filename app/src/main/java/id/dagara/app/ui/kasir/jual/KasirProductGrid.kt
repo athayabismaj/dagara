@@ -160,11 +160,11 @@ internal fun KasirProductCard(
     modifier: Modifier = Modifier,
 ) {
     val level = product.stockLevel()
-    // Saat offline stok di HP bukan patokan, jadi stok 0 tetap bisa dijual.
-    val isSoldOut = level == StockLevel.EMPTY && !isOffline
+    val isSoldOut = product.isSoldOut(isOffline)
     Surface(
         onClick = onClick,
-        enabled = !isSoldOut,
+        // Saat offline tetap bisa diketuk, supaya kasir membaca cara memperbarui stoknya.
+        enabled = !isSoldOut || isOffline,
         shape = RoundedCornerShape(14.dp),
         color = colors.permukaan,
         border = if (badge != null) BorderStroke(2.dp, colors.hijau) else BorderStroke(1.dp, colors.garis),

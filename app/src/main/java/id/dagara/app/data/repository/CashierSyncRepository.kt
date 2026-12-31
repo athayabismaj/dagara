@@ -1,6 +1,5 @@
 package id.dagara.app.data.repository
 
-import id.dagara.app.BuildConfig
 import id.dagara.app.data.cash.UncertainCashEntry
 import id.dagara.app.data.local.cashexpense.CashMovementType
 import id.dagara.app.data.local.dao.CashExpenseDao
@@ -48,9 +47,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.roundToLong
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -148,7 +144,6 @@ data class CashierSyncSnapshot(
     val items: List<CashierSyncItemUi> = emptyList(),
     val offlineSessionAgeAlert: OfflineSessionAgeAlert? = null,
     val clockWarning: CashierClockWarning? = null,
-    val debugClockInfo: String? = null,
     val otherUsersPendingSyncCount: Int = 0,
     val otherUsersUncertain: List<OtherUserUncertain> = emptyList(),
 )
@@ -169,7 +164,6 @@ class CashierSyncRepository(
     private val monotonicClockMillis: () -> Long = clockMillis,
     private val bootCountProvider: () -> Long? = { 1L },
     private val trustedOfflineClock: TrustedOfflineClock? = null,
-    private val isDebugBuild: Boolean = BuildConfig.DEBUG,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val jsonParser = Json {
@@ -335,7 +329,6 @@ class CashierSyncRepository(
             isServerOnline = isServerOnline,
             reading = clockReading,
         )
-        val debugClockInfo = buildDebugClockInfo(reading = clockReading)
 
         return CashierSyncSnapshot(
             isServerOnline = isServerOnline,
@@ -353,7 +346,6 @@ class CashierSyncRepository(
             items = allItems,
             offlineSessionAgeAlert = ageAlert,
             clockWarning = clockWarning,
-            debugClockInfo = debugClockInfo,
             otherUsersPendingSyncCount = partitioned.otherUsersPendingSyncCount,
             otherUsersUncertain = otherUsersUncertain(
                 userScoped.allSubmissions, userScoped.ownerUserId, activeTenantId, userScoped.userNames, wallNow, isActive,
@@ -367,15 +359,11 @@ class CashierSyncRepository(
     ): CashierClockWarning? {
         if (reading == null) return null
         return when (reading.status) {
-            TrustedClockStatus.DEVICE_CLOCK_SKEWED -> {
-                val skewMillis = reading.skewMillis ?: 0L
-                val diffMinutes = max(1L, abs(skewMillis / 60_000.0).roundToLong())
-                val direction = if (skewMillis >= 0L) "lebih cepat" else "lebih lambat"
-                CashierClockWarning(
-                    kind = CashierClockWarningKind.DEVICE_CLOCK_SKEWED,
-                    message = "Jam HP ini $direction $diffMinutes menit. Yang dicatat tanpa internet tetap memakai jam yang benar. Betulkan jam HP ini.",
-                )
-            }
+            // Selisihnya sendiri sudah ditulis TrustedOfflineClock ke log.
+            TrustedClockStatus.DEVICE_CLOCK_SKEWED -> CashierClockWarning(
+                kind = CashierClockWarningKind.DEVICE_CLOCK_SKEWED,
+                message = "Jam HP ini tidak tepat. Betulkan di pengaturan HP.",
+            )
             TrustedClockStatus.UNCALIBRATED_AFTER_REBOOT -> CashierClockWarning(
                 kind = CashierClockWarningKind.UNCALIBRATED_AFTER_REBOOT,
                 message = "Jam HP ini belum dicocokkan sejak dinyalakan ulang. Sambungkan internet untuk mencocokkannya.",
@@ -391,19 +379,6 @@ class CashierSyncRepository(
                 }
             }
             TrustedClockStatus.CALIBRATED -> null
-        }
-    }
-
-    private fun buildDebugClockInfo(reading: TrustedClockReading?): String? {
-        if (!isDebugBuild || reading == null) return null
-        val skew = reading.skewMillis
-        val calibratedAt = reading.lastCalibratedAtMillis
-        return if (reading.isAnchorValid && skew != null && calibratedAt != null) {
-            val signedMinutes = (skew / 60_000.0).roundToLong()
-            val signedText = if (signedMinutes >= 0L) "+$signedMinutes menit" else "$signedMinutes menit"
-            "Selisih jam HP vs server: $signedText · kalibrasi ${formatShortTime(calibratedAt)}"
-        } else {
-            "Selisih jam HP vs server: belum terkalibrasi"
         }
     }
 

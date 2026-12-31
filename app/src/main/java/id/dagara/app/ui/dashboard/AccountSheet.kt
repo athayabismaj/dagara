@@ -93,7 +93,7 @@ internal fun AccountSheet(
         AccountRow("Profil", OwnerIcons.UserSingle, closeThen(onProfileClick), colors, "account-row-profile")
         onLockScreen?.let { AccountRow("Kunci layar", OwnerIcons.LockClosed, closeThen(it), colors, "account-row-lock") }
         AccountRow(
-            label = "Sinkronisasi",
+            label = "Pengiriman data",
             icon = OwnerIcons.SyncArrows,
             onClick = closeThen(onSyncClick),
             colors = colors,

@@ -146,7 +146,10 @@ class CheckoutViewModelOfflineFallbackTest {
             throttleMillis = 30_000L,
             timeoutMillis = 1_000L,
             clockMillis = { nowMillis },
+            // Pemeriksaan pertama diselesaikan di sini; di utas lain ia bisa selesai setelah markUnreachable() dan menimpanya.
+            ioDispatcher = dispatcher,
         )
+        dispatcher.scheduler.advanceUntilIdle()
         offlineStatusRepository = OfflineStatusRepository(
             networkMonitor = connectivity,
             backendHealthMonitor = backendHealthMonitor,
@@ -628,7 +631,7 @@ class CheckoutViewModelOfflineFallbackTest {
     }
 
     @Test
-    fun offlineScan_sellsOutOfStockProductLikeATap() = runTest(dispatcher) {
+    fun offlineScan_refusesOutOfStockProductLikeATap() = runTest(dispatcher) {
         seedProductAndOpenSession(serverSessionId = "srv-sess-1")
         backendHealthMonitor.markUnreachable()
         val vm = buildVm()
@@ -638,8 +641,8 @@ class CheckoutViewModelOfflineFallbackTest {
         vm.onScanBarcode("SMN-0012")
         advanceUntilIdle()
 
-        assertEquals("1", vm.uiState.value.cartItems.single().quantity.toPlainString())
-        assertNull(vm.uiState.value.notice)
+        assertTrue(vm.uiState.value.cartItems.isEmpty())
+        assertEquals("Stok habis · Sambungkan internet untuk memperbarui stok", vm.uiState.value.noticeText)
     }
 
     private suspend fun seedProductAndOpenSession(serverSessionId: String) {
