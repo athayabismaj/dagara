@@ -40,6 +40,7 @@ internal fun ColumnScope.DeviceSettingsContent(
         if (state.error == null) SettingsLoading(colors) else SettingsLoadFailed(state.error, actions.onRetry, colors)
         return
     }
+    SettingsHint("Hanya berlaku di HP ini.", colors)
     PrinterCard(state, actions, isOwner, colors)
     SettingsCard(
         title = "Pemindai barcode",

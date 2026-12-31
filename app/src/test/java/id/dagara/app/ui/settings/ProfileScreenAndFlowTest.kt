@@ -329,6 +329,7 @@ class ProfileScreenAndFlowTest {
         composeRule.onNodeWithTag("credential-current").performTextReplacement("dagara123")
         composeRule.onNodeWithTag("credential-new").performTextReplacement("abcdefghij")
         composeRule.onNodeWithTag("credential-confirmation").performTextReplacement("abcdefghij")
+        composeRule.onNodeWithText("Setelah diganti, HP lain harus masuk lagi.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("credential-save").performScrollTo().performClick()
         assertEquals(0, repo.changePasswordCalls.size)
 

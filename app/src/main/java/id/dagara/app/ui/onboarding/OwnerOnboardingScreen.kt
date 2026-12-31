@@ -763,7 +763,7 @@ private fun Step4FirstTerminal(
                     color = TbText,
                 )
                 Text(
-                    text = "Pilih ini jika perangkat kasir terpisah dari HP pemilik toko.",
+                    text = "Pilih ini jika HP kasir terpisah dari HP pemilik toko.",
                     fontSize = 11.sp,
                     color = TbTextMuted,
                 )
@@ -796,7 +796,7 @@ private fun Step4FirstTerminal(
                     color = TbTextMuted,
                 )
                 Text(
-                    text = "2. Buka Pengaturan, Perangkat kasir, lalu daftarkan perangkat dengan kode (mis. ${uiState.nextAvailableTerminalCode.ifBlank { "01" }}).",
+                    text = "2. Buka Pengaturan, HP kasir, lalu daftarkan perangkat dengan kode (mis. ${uiState.nextAvailableTerminalCode.ifBlank { "01" }}).",
                     fontSize = 11.sp,
                     color = TbTextMuted,
                 )

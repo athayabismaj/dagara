@@ -68,7 +68,7 @@ class SupportInfoTest {
                 "Nomor perangkat: android-1a2b",
                 "Peran: Kasir",
                 "Belum terkirim: 1",
-                "Sinkronisasi terakhir: 25 Des 2025, 10.32",
+                "Terakhir terkirim: 25 Des 2025, 10.32",
                 "Kode masalah terakhir: CUSTOMER_NOT_FOUND",
             ),
             text.lines(),

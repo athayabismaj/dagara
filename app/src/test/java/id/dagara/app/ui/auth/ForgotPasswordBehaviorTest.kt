@@ -228,6 +228,7 @@ class ForgotPasswordBehaviorTest {
 
         composeRule.onNodeWithTag("forgot-password-new").performTextInput("Rahasia123")
         composeRule.onNodeWithTag("forgot-password-confirm").performTextInput("Rahasia123")
+        composeRule.onNodeWithText("Setelah diganti, HP lain harus masuk lagi.").assertIsDisplayed()
         composeRule.onNodeWithTag("forgot-password-reset-submit").performClick()
         composeRule.waitForIdle()
 

@@ -28,15 +28,15 @@ internal val FIXED_ERROR_MESSAGES: Map<String, String> = mapOf(
     "MEMBER_NOT_FOUND" to "Pengguna tidak ditemukan. Muat ulang.",
     "IP_NOT_ALLOWED" to "Tidak bisa dibuka dari jaringan ini.",
 
-    // Perangkat kasir dan nomor nota
+    // HP kasir dan nomor nota
     Code.TERMINAL_CODE_TAKEN to "Kode perangkat sudah dipakai HP lain. Pilih kode lain.",
     Code.TERMINAL_DEVICE_ALREADY_REGISTERED to "HP ini sudah terdaftar dengan kode perangkat lain.",
     Code.TERMINAL_NOT_FOUND to "Kode perangkat tidak ditemukan.",
     Code.TERMINAL_NOT_REGISTERED to
-        "HP ini belum terdaftar sebagai perangkat kasir. Minta pemilik mendaftarkannya di Pengaturan, Perangkat kasir.",
+        "HP ini belum terdaftar sebagai HP kasir. Minta pemilik mendaftarkannya di Pengaturan, HP kasir.",
     Code.TERMINAL_INACTIVE to "HP ini dinonaktifkan oleh pemilik. Hubungi pemilik toko.",
     Code.TERMINAL_DEVICE_MISMATCH to
-        "Kode perangkat di HP ini tidak cocok. Minta pemilik memeriksanya di Pengaturan, Perangkat kasir.",
+        "Kode perangkat di HP ini tidak cocok. Minta pemilik memeriksanya di Pengaturan, HP kasir.",
     Code.INVALID_TERMINAL_CODE to "Kode perangkat harus 2 angka, dari 01 sampai 99.",
     Code.DEVICE_ID_REQUIRED to "HP ini belum dikenali. Tutup aplikasi, lalu buka lagi.",
     Code.RECEIPT_DATE_MISMATCH to "Tanggal nota tidak cocok. Periksa tanggal dan jam di HP.",

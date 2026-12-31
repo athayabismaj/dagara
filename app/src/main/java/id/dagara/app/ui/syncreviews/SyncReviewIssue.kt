@@ -86,7 +86,7 @@ internal fun syncReviewIssue(error: RepositoryResult.Error, review: OwnerSyncRev
         )
         "TERMINAL_DEVICE_MISMATCH" -> SyncReviewIssue(
             SyncReviewIssueKind.NOT_ACCEPTABLE,
-            "HP pengirim belum pernah memakai perangkat kasir itu, jadi datanya tidak bisa diterima. Pilih Jangan catat.",
+            "HP pengirim belum pernah memakai kode kasir itu, jadi datanya tidak bisa diterima. Pilih Jangan catat.",
         )
         "RECEIPT_NUMBER_CONFLICT", "CONFLICT" -> tryAgain("Ada data lain yang baru berubah. $NOT_DECIDED Coba terima lagi.")
         "VALIDATION_ERROR", "INVALID_REQUEST" ->

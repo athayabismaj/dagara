@@ -72,13 +72,13 @@ internal fun ThisDeviceCard(
     SettingsCard(title = "HP ini", colors = colors, modifier = Modifier.testTag("settings-terminal-card")) {
         if (state.isRegistered) {
             SettingsValue(
-                label = "Perangkat kasir",
+                label = "Kode dan nama",
                 value = listOfNotNull(state.ownCode, state.ownLabel?.takeIf(String::isNotBlank)).joinToString(" · "),
                 colors = colors,
                 valueTestTag = "terminal-code-value",
             )
         } else {
-            SettingsWarning("HP ini belum terdaftar sebagai perangkat kasir. $unregisteredHint", colors)
+            SettingsWarning("HP ini belum terdaftar sebagai HP kasir. $unregisteredHint", colors)
         }
         SettingsValue("Nomor perangkat", state.deviceId, colors)
         state.syncedAtMillis?.let {
@@ -117,6 +117,7 @@ internal fun ColumnScope.CashierDevicesContent(
     var dialog by remember { mutableStateOf<DeviceDialog?>(null) }
     val devices = state.devices
 
+    SettingsHint("Hanya HP yang didaftarkan di sini yang bisa dipakai berjualan.", colors)
     ThisDeviceCard(
         state = state,
         colors = colors,
@@ -139,7 +140,7 @@ internal fun ColumnScope.CashierDevicesContent(
     SettingsError(state.error, colors)
 
     SettingsCard(
-        title = "Semua perangkat kasir",
+        title = "Semua HP kasir",
         description = "Untuk menambah HP lain, masuk sebagai pemilik di HP itu lalu daftarkan dari halaman ini.",
         colors = colors,
         modifier = Modifier.testTag("owner-terminal-list"),
@@ -149,8 +150,8 @@ internal fun ColumnScope.CashierDevicesContent(
                 SettingsError(state.listError, colors)
                 SettingsOutlineButton("Coba lagi", actions.onRefresh, colors, isLoading = state.isSyncing)
             }
-            devices == null -> SettingsHint("Memuat daftar perangkat…", colors)
-            devices.isEmpty() -> SettingsHint("Belum ada perangkat kasir.", colors)
+            devices == null -> SettingsHint("Memuat daftar HP kasir…", colors)
+            devices.isEmpty() -> SettingsHint("Belum ada HP kasir.", colors)
         }
         devices.orEmpty().forEachIndexed { index, device ->
             if (index > 0) HorizontalDivider(color = colors.garis)
@@ -169,7 +170,7 @@ internal fun ColumnScope.CashierDevicesContent(
     state.history?.let { DeviceHistorySheet(it, isTablet, timezone, colors, actions) }
     state.moveWarning?.let { warning ->
         ProfileConfirmDialog(
-            title = "Perangkat dipindahkan",
+            title = "Kode dipindahkan",
             message = warning,
             confirmLabel = null,
             dismissLabel = "Mengerti",
@@ -260,7 +261,7 @@ private fun DeviceDialogs(
             actions.onRegister(code, name)
         }
         is DeviceDialog.Rename -> DeviceNameSheet(
-            title = "Ubah nama perangkat ${dialog.device.terminalCode}",
+            title = "Ubah nama HP ${dialog.device.terminalCode}",
             initialCode = null,
             initialName = dialog.device.label.orEmpty(),
             isTablet = isTablet,
@@ -274,9 +275,9 @@ private fun DeviceDialogs(
             val willActivate = !dialog.device.isActive
             val code = dialog.device.terminalCode
             ProfileConfirmDialog(
-                title = if (willActivate) "Aktifkan perangkat $code?" else "Nonaktifkan perangkat $code?",
+                title = if (willActivate) "Aktifkan HP $code?" else "Nonaktifkan HP $code?",
                 message = if (willActivate) {
-                    "Perangkat ini bisa dipakai berjualan lagi."
+                    "HP ini bisa dipakai berjualan lagi."
                 } else {
                     "HP dengan kode ini tidak bisa berjualan sampai diaktifkan lagi. Pastikan semua transaksinya sudah terkirim."
                 },
@@ -330,7 +331,7 @@ private fun DeviceNameSheet(
         onSubmit = {
             when {
                 needsCode && (code.toIntOrNull() ?: 0) == 0 -> error = "Kode perangkat harus 2 angka, dari 01 sampai 99."
-                !needsCode && name.isBlank() -> error = "Nama perangkat wajib diisi."
+                !needsCode && name.isBlank() -> error = "Nama HP wajib diisi."
                 else -> onSubmit(code, name.trim())
             }
         },
@@ -351,7 +352,7 @@ private fun DeviceNameSheet(
             )
         }
         ProfileFormField(
-            label = if (needsCode) "Nama perangkat (opsional)" else "Nama perangkat",
+            label = if (needsCode) "Nama HP (opsional)" else "Nama HP",
             value = name,
             onValueChange = {
                 name = it.take(MAX_DEVICE_NAME)

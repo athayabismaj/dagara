@@ -37,7 +37,7 @@ internal data class SupportInfo(
             "Nomor perangkat" to deviceNumber,
             "Peran" to role,
             "Belum terkirim" to unsentCount.toString(),
-            "Sinkronisasi terakhir" to lastSync,
+            "Terakhir terkirim" to lastSync,
             "Kode masalah terakhir" to lastProblemCode,
         ).map { (label, value) -> label to value.trim().ifEmpty { EMPTY_VALUE } }
 

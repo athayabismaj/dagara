@@ -19,13 +19,13 @@ class OwnerSettingsMenuTest {
         assertEquals(
             linkedMapOf(
                 "Toko" to listOf(
-                    "Identitas toko", "Pajak", "Pembayaran", "Tampilan struk", "Faktur & surat jalan", "Diskon kasir",
+                    "Identitas toko", "Pajak", "Cara bayar", "Tampilan struk", "Faktur & surat jalan", "Diskon kasir",
                     "Pembulatan tunai", "Jam buka toko",
                 ),
-                "Karyawan & perangkat" to listOf("Pengguna & akses", "Perangkat kasir", "Printer & pemindai", "Riwayat aktivitas"),
+                "Karyawan & perangkat" to listOf("Pengguna & akses", "HP kasir", "Printer & pemindai", "Riwayat aktivitas"),
                 "Data" to listOf("Pengiriman data", "Impor & ekspor data"),
                 "Akun" to listOf("Profil", "Kunci aplikasi", "Sesi login aktif"),
-                "Bantuan" to listOf("Bantuan & dukungan", "Panduan memulai", "Tentang Dagara"),
+                "Bantuan" to listOf("Bantuan"),
                 "Tindakan berbahaya" to listOf("Keluar semua perangkat"),
             ).toList(),
             menu.toList(),

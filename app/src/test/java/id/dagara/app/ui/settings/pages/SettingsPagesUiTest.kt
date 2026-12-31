@@ -27,6 +27,7 @@ import id.dagara.app.data.printer.PrinterConnectionType
 import id.dagara.app.data.repository.v1.BankAccount
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
+import id.dagara.app.ui.help.AboutContent
 import id.dagara.app.ui.help.HelpContent
 import id.dagara.app.ui.help.SupportContact
 import id.dagara.app.ui.help.previewSupportInfo
@@ -195,8 +196,8 @@ class SettingsPagesUiTest {
     @Test
     fun supportButtonsOnlyShowWhenContactIsConfigured() {
         var contact by mutableStateOf(SupportContact(null, null))
-        show("Bantuan & dukungan") {
-            HelpContent(previewSupportInfo, contact, null, LightDagaraColors, {}, null, {}, {})
+        show("Bantuan") {
+            HelpContent(previewSupportInfo, contact, null, LightDagaraColors, {}, null, showLostPhoneTip = false, {}, {})
         }
 
         composeRule.onNodeWithTag("help-contact").assertDoesNotExist()
@@ -242,8 +243,9 @@ class SettingsPagesUiTest {
     }
 
     private fun captureHelp(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
-        show("Bantuan & dukungan", colors, withSidebar) {
-            HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, {}, {}, {})
+        show("Bantuan", colors, withSidebar) {
+            HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, {}, showLostPhoneTip = true, {}, {})
+            AboutContent("1.0.0", colors, storeName = "TB Maju Jaya", terminalCode = "01")
         }
         capture(name)
     }
@@ -282,7 +284,7 @@ class SettingsPagesUiTest {
             BankAccount("b1", bankName = "BCA", accountNumber = "1234567890", accountHolder = "Hendra Wijaya"),
             BankAccount("b2", bankName = "Mandiri", accountNumber = "9876543210", accountHolder = "Hendra Wijaya", showOnReceipt = false),
         )
-        show("Pembayaran", colors) {
+        show("Cara bayar", colors) {
             QrisContent(ReceiptMediaUiState(isLoaded = true), ImageActions({}, {}), {}, colors)
             BankAccountsContent(
                 BankAccountsUiState(isLoading = false, accounts = accounts),
@@ -293,7 +295,7 @@ class SettingsPagesUiTest {
     }
 
     private fun captureCashierDevices(name: String, colors: DagaraColorTokens) {
-        show("Perangkat kasir", colors) { CashierDevicesContent(devices, terminalActions, it, "Asia/Jakarta", colors) }
+        show("HP kasir", colors) { CashierDevicesContent(devices, terminalActions, it, "Asia/Jakarta", colors) }
         capture(name)
     }
 

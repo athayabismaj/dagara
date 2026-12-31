@@ -360,9 +360,9 @@ internal fun aggregateCashierShiftRows(sessions: List<CashSession>): List<Lapora
                 .distinct()
                 .sorted()
             val devicesLabel = if (codes.isEmpty()) {
-                "Perangkat kasir"
+                "HP kasir"
             } else {
-                "Perangkat ${codes.joinToString(", ")}"
+                "HP kasir ${codes.joinToString(", ")}"
             }
             LaporanCashierShiftRow(
                 cashierId = id,

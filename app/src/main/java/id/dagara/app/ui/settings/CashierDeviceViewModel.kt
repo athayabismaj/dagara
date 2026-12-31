@@ -84,7 +84,7 @@ internal class CashierDeviceViewModel(
                     is TerminalSyncResult.Unregistered -> if (announce) done.copy(error = result.message) else done
                     is TerminalSyncResult.Inactive -> done.copy(error = result.message)
                     is TerminalSyncResult.Failed, null ->
-                        if (announce) done.copy(error = "Status perangkat gagal dimuat. Periksa internet, lalu coba lagi.") else done
+                        if (announce) done.copy(error = "Status HP gagal dimuat. Periksa internet, lalu coba lagi.") else done
                 }
             }
         }
@@ -121,16 +121,16 @@ internal class CashierDeviceViewModel(
     fun rename(code: String, label: String) {
         val cleanLabel = label.trim()
         if (cleanLabel.isEmpty()) {
-            _uiState.update { it.copy(error = "Nama perangkat wajib diisi.") }
+            _uiState.update { it.copy(error = "Nama HP wajib diisi.") }
             return
         }
         submit {
-            update(code, label = cleanLabel, failure = "Nama perangkat gagal diubah karena internet bermasalah.")
+            update(code, label = cleanLabel, failure = "Nama HP gagal diubah karena internet bermasalah.")
         }
     }
 
     fun setActive(code: String, isActive: Boolean) = submit {
-        update(code, isActive = isActive, failure = "Status perangkat gagal diubah karena internet bermasalah.")
+        update(code, isActive = isActive, failure = "Status HP gagal diubah karena internet bermasalah.")
     }
 
     fun openHistory(code: String) {
@@ -170,7 +170,7 @@ internal class CashierDeviceViewModel(
             if (result is RepositoryResult.Success) {
                 it.copy(devices = result.data, listError = null)
             } else {
-                it.copy(listError = result.settingsError("Daftar perangkat gagal dimuat. Periksa internet, lalu coba lagi."))
+                it.copy(listError = result.settingsError("Daftar HP kasir gagal dimuat. Periksa internet, lalu coba lagi."))
             }
         }
     }
@@ -217,7 +217,7 @@ internal class CashierDeviceViewModel(
                             error = null,
                         )
                     } else {
-                        history.copy(isLoading = false, error = result.settingsError("Riwayat perangkat gagal dimuat karena internet bermasalah."))
+                        history.copy(isLoading = false, error = result.settingsError("Riwayat HP gagal dimuat karena internet bermasalah."))
                     },
                 )
             }
@@ -232,14 +232,14 @@ internal class CashierDeviceViewModel(
     }
 
     private fun TerminalActionResult.Error.userMessage(): String =
-        if (code == "NETWORK_UNAVAILABLE") "Perangkat gagal disimpan karena internet bermasalah." else message
+        if (code == "NETWORK_UNAVAILABLE") "Perubahan gagal disimpan karena internet bermasalah." else message
 
     private class DeviceActionFailure(val userMessage: String) : Exception()
 
     companion object {
         private const val CODE_LENGTH = 2
         private const val HISTORY_PAGE_SIZE = 20
-        private const val UNEXPECTED_ERROR = "Perubahan perangkat gagal disimpan. Coba lagi."
+        private const val UNEXPECTED_ERROR = "Perubahan gagal disimpan. Coba lagi."
 
         fun factory(
             sequenceManager: TerminalReceiptSequenceManager,

@@ -340,7 +340,6 @@ internal object AppRouteAccessPolicy {
             value == AppRoute.CashierSettings.route || value == AppRoute.AppLock.route -> AppCapability.DEVICE_SETTINGS
             value == AppRoute.CashierProfile.route ||
                 value == AppRoute.Help.route ||
-                value == AppRoute.About.route ||
                 value == AppRoute.CashierMenu.route -> AppCapability.ACCOUNT
             else -> null
         }

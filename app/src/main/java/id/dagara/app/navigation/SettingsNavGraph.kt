@@ -12,7 +12,6 @@ import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.dashboard.owner.OwnerSettingsRoute
-import id.dagara.app.ui.help.AboutRoute
 import id.dagara.app.ui.help.HelpRoute
 import id.dagara.app.ui.security.ActiveSessionsRoute
 import id.dagara.app.ui.settings.pages.CashierDevicesRoute
@@ -30,7 +29,7 @@ import id.dagara.app.ui.settings.pages.StoreIdentityRoute
 import id.dagara.app.ui.settings.pages.TaxSettingsRoute
 import id.dagara.app.ui.sync.SyncRoute
 
-/** Menu Pengaturan pemilik, semua halamannya, serta Bantuan dan Tentang untuk kedua peran. */
+/** Menu Pengaturan pemilik dan semua halamannya; sebagian dipakai bersama kasir. */
 internal fun NavGraphBuilder.settingsGraph(
     navController: NavHostController,
     sessionManager: SessionManager,
@@ -97,7 +96,6 @@ internal fun NavGraphBuilder.settingsGraph(
             )
         }
     }
-    page(AppRoute.About) { AboutRoute(it) }
     page(AppRoute.Help) { host ->
         HelpRoute(
             host = host,

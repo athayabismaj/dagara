@@ -53,11 +53,12 @@ internal class KasirPengaturanScreenshotTest(private val ukuran: String, private
     @Test
     fun `bantuan dan tentang menjadi satu halaman`() {
         rule.potretKasir("bantuan", ukuran, layar, gelap) { colors ->
-            SettingsPageFrame("Bantuan & tentang", sidebar = null, colors = colors, onBack = {}, kasir = pengguna) {
-                HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, null, {}, {})
+            SettingsPageFrame("Bantuan", sidebar = null, colors = colors, onBack = {}, kasir = pengguna) {
+                HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, null, showLostPhoneTip = false, {}, {})
                 AboutContent("1.0.0", colors, storeName = "Toko Bangunan Demo · Pusat", terminalCode = "04")
             }
         }
+        rule.onNodeWithTag("help-lost-phone").assertDoesNotExist()
         rule.onNodeWithTag("about-version").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Toko Bangunan Demo · Pusat").performScrollTo().assertIsDisplayed()
     }

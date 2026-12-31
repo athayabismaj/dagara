@@ -52,7 +52,7 @@ enum class OnboardingWizardStep(
     FIRST_TERMINAL(
         stepNumber = 4,
         title = "Terminal Pertama",
-        subtitle = "Tentukan perangkat kasir yang akan mencatat penjualan.",
+        subtitle = "Tentukan HP kasir yang akan mencatat penjualan.",
     ),
 }
 

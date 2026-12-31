@@ -203,7 +203,7 @@ class LaporanModelsTest {
         assertEquals(1, rows.size)
         assertEquals("Budi", rows[0].cashierName)
         assertEquals(2, rows[0].sessionCount)
-        assertEquals("Perangkat 01, 03", rows[0].devicesLabel)
+        assertEquals("HP kasir 01, 03", rows[0].devicesLabel)
         assertEquals(-5_000L, rows[0].difference)
 
         val uncounted = sessions.first { it.status == "CLOSED" }.copy(difference = BigDecimal.ZERO, isRecovered = true, isCashCounted = false)

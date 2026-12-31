@@ -3,8 +3,6 @@ package id.dagara.app.ui.dashboard.owner
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Percent
 import androidx.compose.material.icons.outlined.PhoneAndroid
@@ -37,8 +35,6 @@ internal enum class OwnerSettingsItemId(val destination: AdminDestination?) {
     PROFILE(AdminDestination.Profile),
     ACTIVE_SESSIONS(AdminDestination.ActiveSessions),
     HELP(AdminDestination.Help),
-    SETUP_GUIDE(AdminDestination.SetupGuide),
-    ABOUT(AdminDestination.About),
     LOGOUT_ALL_DEVICES(null),
 }
 
@@ -82,7 +78,7 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
                 OwnerSettingsItemId.TAX, "Pajak", "Tarif dan cara hitung", Icons.Outlined.Percent,
             ),
             AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
-                OwnerSettingsItemId.PAYMENT, "Pembayaran", "QRIS dan rekening transfer", Icons.Outlined.AccountBalance,
+                OwnerSettingsItemId.PAYMENT, "Cara bayar", "QRIS dan rekening transfer", Icons.Outlined.AccountBalance,
             ),
             AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
                 OwnerSettingsItemId.RECEIPT_APPEARANCE, "Tampilan struk", "Logo, judul, dan catatan kaki", OwnerIcons.Receipt,
@@ -106,7 +102,7 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
                 OwnerSettingsItemId.USERS_ACCESS, "Pengguna & akses", "Kasir, peran, dan PIN", OwnerIcons.UserSingle,
             ),
             AppCapability.MANAGE_CASHIER_DEVICES to OwnerSettingsRowModel(
-                OwnerSettingsItemId.CASHIER_DEVICES, "Perangkat kasir", "Semua HP yang dipakai berjualan", Icons.Outlined.PhoneAndroid,
+                OwnerSettingsItemId.CASHIER_DEVICES, "HP kasir", "HP yang boleh dipakai berjualan", Icons.Outlined.PhoneAndroid,
             ),
             AppCapability.DEVICE_SETTINGS to OwnerSettingsRowModel(
                 id = OwnerSettingsItemId.DEVICES_PRINTER,
@@ -157,13 +153,7 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
         section(
             "Bantuan",
             AppCapability.BACKOFFICE to OwnerSettingsRowModel(
-                OwnerSettingsItemId.HELP, "Bantuan & dukungan", "Hubungi kami dan salin info aplikasi", Icons.AutoMirrored.Outlined.HelpOutline,
-            ),
-            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
-                OwnerSettingsItemId.SETUP_GUIDE, "Panduan memulai", "Langkah menyiapkan toko", Icons.Outlined.Checklist,
-            ),
-            AppCapability.BACKOFFICE to OwnerSettingsRowModel(
-                OwnerSettingsItemId.ABOUT, "Tentang Dagara", "Versi aplikasi", Icons.Outlined.Info,
+                OwnerSettingsItemId.HELP, "Bantuan", "Panduan, hubungi kami, dan versi aplikasi", Icons.AutoMirrored.Outlined.HelpOutline,
             ),
         ),
         section(

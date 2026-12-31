@@ -390,7 +390,7 @@ fun AppNavGraph(
                     navController.navigate(destinationRoute) {
                         launchSingleTop = true
                         // Bantuan dibuka dari halaman mana saja, jadi kembalinya ke halaman itu.
-                        if (destination != AdminDestination.Help && destination != AdminDestination.About) {
+                        if (destination != AdminDestination.Help) {
                             popUpTo(AppRoute.CashierPos.route) { inclusive = false }
                         }
                     }
@@ -616,8 +616,6 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.CashRounding -> AppRoute.AdminCashRounding.route
         AdminDestination.BusinessHours -> AppRoute.AdminBusinessHours.route
         AdminDestination.CashierDevices -> AppRoute.AdminCashierDevices.route
-        AdminDestination.SetupGuide -> AppRoute.OwnerOnboarding.route
         AdminDestination.Help -> AppRoute.Help.route
-        AdminDestination.About -> AppRoute.About.route
     }
 }

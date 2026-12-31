@@ -241,7 +241,7 @@ internal fun PaymentSettingsRoute(host: SettingsPageHost) {
     val banks by bankViewModel.uiState.collectAsState()
     val colors = rememberDagaraColors()
     host.Frame(
-        title = "Pembayaran",
+        title = "Cara bayar",
         colors = colors,
     ) { isTablet ->
         QrisContent(
@@ -306,7 +306,7 @@ internal fun CashierDevicesRoute(host: SettingsPageHost) {
     )
     val state by viewModel.uiState.collectAsState()
     val colors = rememberDagaraColors()
-    host.Frame("Perangkat kasir", colors) { isTablet ->
+    host.Frame("HP kasir", colors) { isTablet ->
         CashierDevicesContent(
             state = state,
             actions = CashierDeviceActions(

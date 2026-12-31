@@ -34,7 +34,6 @@ class BackofficeNavigationFlowTest {
             AppRoute.AdminBusinessHours,
             AppRoute.AdminCashierDevices,
             AppRoute.Help,
-            AppRoute.About,
             AppRoute.DataExport,
         ).forEach {
             assertFalse(isBackofficePrimaryRoute(it.route, "OWNER"))
@@ -102,10 +101,8 @@ class BackofficeNavigationFlowTest {
         assertEquals(AppRoute.AdminCashierDiscount.route, AdminDestination.CashierDiscount.adminRouteOrNull("owner"))
         assertEquals(AppRoute.AdminCashRounding.route, AdminDestination.CashRounding.adminRouteOrNull("owner"))
         assertEquals(AppRoute.AdminCashierDevices.route, AdminDestination.CashierDevices.adminRouteOrNull("owner"))
-        assertEquals(AppRoute.OwnerOnboarding.route, AdminDestination.SetupGuide.adminRouteOrNull("owner"))
         listOf("owner", "kasir").forEach { role ->
             assertEquals(AppRoute.Help.route, AdminDestination.Help.adminRouteOrNull(role))
-            assertEquals(AppRoute.About.route, AdminDestination.About.adminRouteOrNull(role))
         }
         listOf(
             AdminDestination.StoreSettings,
@@ -117,7 +114,6 @@ class BackofficeNavigationFlowTest {
             AdminDestination.CashRounding,
             AdminDestination.BusinessHours,
             AdminDestination.CashierDevices,
-            AdminDestination.SetupGuide,
         ).forEach { assertFalse("$it terbuka untuk kasir", AppRouteAccessPolicy.isAllowed(it.adminRouteOrNull("kasir"), "kasir")) }
     }
 }

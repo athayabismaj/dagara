@@ -520,7 +520,19 @@ internal fun ForgotPasswordContent(
                         },
                     ),
                     testTag = "forgot-password-confirm",
-                    bringIntoViewBottomExtra = if (showFailureRow) 120.dp else 88.dp,
+                    bringIntoViewBottomExtra = if (showFailureRow) 150.dp else 118.dp,
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = OTHER_PHONES_SIGN_IN_AGAIN,
+                    style = loginTextStyle(
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = colors.teksKedua,
+                    ),
+                    modifier = Modifier.testTag("forgot-password-other-phones"),
                 )
 
                 if (showFailureRow) {

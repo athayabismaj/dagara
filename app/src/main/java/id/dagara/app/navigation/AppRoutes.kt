@@ -159,9 +159,8 @@ sealed interface AppRoute {
     /** Kunci aplikasi di HP ini, untuk kedua peran. */
     data object AppLock : AppRoute { override val route = "app-lock" }
 
-    /** Bantuan dan Tentang dipakai pemilik dan kasir. */
+    /** Bantuan dan Tentang satu halaman, untuk pemilik dan kasir. */
     data object Help : AppRoute { override val route = "help" }
-    data object About : AppRoute { override val route = "about" }
 
     data object OwnerOnboarding : AppRoute {
         override val route = "owner/onboarding"

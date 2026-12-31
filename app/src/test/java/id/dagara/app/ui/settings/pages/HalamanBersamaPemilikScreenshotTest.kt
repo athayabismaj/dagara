@@ -84,12 +84,10 @@ internal class HalamanBersamaPemilikScreenshotTest(private val ukuran: String, p
     fun imporEkspor() = capture("impor_ekspor", "Impor & ekspor data") { DataTransferContent({}, {}, colors) }
 
     @Test
-    fun bantuan() = capture("bantuan", "Bantuan & dukungan") {
-        HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, {}, {}, {})
+    fun bantuan() = capture("bantuan", "Bantuan") {
+        HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, {}, showLostPhoneTip = true, {}, {})
+        AboutContent("1.0.0", colors, storeName = "TB Maju Jaya", terminalCode = "01")
     }
-
-    @Test
-    fun tentang() = capture("tentang", "Tentang Dagara") { AboutContent("1.0.0", colors) }
 
     @Test
     fun profil() = render("profil") {

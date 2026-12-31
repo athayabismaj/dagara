@@ -25,13 +25,13 @@ internal fun RepositoryResult.Error.toCheckoutUiText(): UiText {
             "Pembayaran belum diterima karena hitungannya tidak cocok. Periksa lagi keranjangnya."
         }
         "TERMINAL_NOT_REGISTERED" -> {
-            "HP ini belum terdaftar sebagai HP kasir. Minta pemilik mendaftarkannya di Pengaturan, Perangkat kasir."
+            "HP ini belum terdaftar sebagai HP kasir. Minta pemilik mendaftarkannya di Pengaturan, HP kasir."
         }
         "TERMINAL_INACTIVE" -> {
             "HP ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
         }
         "TERMINAL_DEVICE_MISMATCH" -> {
-            "Kode kasir di HP ini tidak cocok. Minta pemilik memeriksanya di Pengaturan, Perangkat kasir."
+            "Kode kasir di HP ini tidak cocok. Minta pemilik memeriksanya di Pengaturan, HP kasir."
         }
         "RECEIPT_DATE_MISMATCH" -> {
             "Tanggal di nota tidak cocok. Periksa jam dan tanggal HP, lalu coba lagi."
@@ -39,7 +39,7 @@ internal fun RepositoryResult.Error.toCheckoutUiText(): UiText {
         "RECEIPT_NUMBER_CONFLICT" -> {
             "Nomor nota sudah terpakai dan sudah diganti. Tekan sekali lagi."
         }
-        "INVALID_RECEIPT_NUMBER_FORMAT" -> "Nomor notanya belum benar. Minta pemilik memeriksanya di Pengaturan, Perangkat kasir."
+        "INVALID_RECEIPT_NUMBER_FORMAT" -> "Nomor notanya belum benar. Minta pemilik memeriksanya di Pengaturan, HP kasir."
         "INVALID_TERMINAL_CODE" -> "Kode kasir belum benar. Pakai angka 01 sampai 99."
         "DEVICE_ID_REQUIRED" -> "HP ini belum bisa dikenali. Tutup aplikasi, buka lagi, lalu coba lagi."
         "RECEIPT_ISSUED_AT_REQUIRED", "INVALID_RECEIPT_ISSUED_AT" -> {

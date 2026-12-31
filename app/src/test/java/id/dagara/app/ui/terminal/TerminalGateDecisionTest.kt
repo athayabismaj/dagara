@@ -72,7 +72,7 @@ class TerminalGateDecisionTest {
             TerminalReceiptSequenceManager.terminalErrorMessage("TERMINAL_DEVICE_ALREADY_REGISTERED", fallback),
         )
         assertEquals(
-            "Batas jumlah perangkat kasir pada paket usaha sudah tercapai.",
+            "Batas jumlah HP kasir pada paket usaha sudah tercapai.",
             TerminalReceiptSequenceManager.terminalErrorMessage("PLAN_LIMIT_REACHED", fallback),
         )
         assertEquals(fallback, TerminalReceiptSequenceManager.terminalErrorMessage("SOMETHING_ELSE", fallback))

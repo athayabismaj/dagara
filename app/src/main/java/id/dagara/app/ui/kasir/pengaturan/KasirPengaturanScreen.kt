@@ -49,7 +49,7 @@ internal enum class KasirPengaturanItem(val group: String, val title: String, va
     PROFIL("Akun", "Profil", "Kata sandi dan PIN", AppRoute.CashierProfile),
     KUNCI("Akun", "Kunci aplikasi", "Kapan aplikasi meminta PIN", AppRoute.AppLock),
     SINKRONISASI("Aplikasi", "Pengiriman data", "Kirim dan terima data", AppRoute.CashierSync),
-    BANTUAN("Aplikasi", "Bantuan & tentang", "Salin info aplikasi dan versi", AppRoute.Help),
+    BANTUAN("Aplikasi", "Bantuan", "Hubungi kami dan versi aplikasi", AppRoute.Help),
     ;
 
     val icon: ImageVector
