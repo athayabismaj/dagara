@@ -59,6 +59,7 @@ import id.dagara.app.data.model.DocumentSettings
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.effectiveCapabilitiesFor
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
+import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.dashboard.admin.AdminDestination
@@ -211,7 +212,7 @@ internal fun OwnerSettingsRoute(
                 OwnerNotificationDestination.DEVICE_SETTINGS -> navigateDest(AdminDestination.DeviceSettings)
             }
         },
-        onItemClick = { item -> navigateDest(item.destination) },
+        onItemClick = { item -> item.destination?.let(::navigateDest) },
     )
 }
 
@@ -238,6 +239,7 @@ internal fun OwnerSettingsScreen(
     val collapsedTitleThresholdPx = with(density) { 48.dp.toPx() }
 
     var showNotifications by rememberSaveable { mutableStateOf(false) }
+    var showLogout by rememberSaveable { mutableStateOf(false) }
     var bellAnchorBounds by remember { mutableStateOf<IntRect?>(null) }
 
     LaunchedEffect(scrollState.value) {
@@ -345,13 +347,15 @@ internal fun OwnerSettingsScreen(
                     OwnerSettingsSectionCard(
                         section = section,
                         colors = colors,
-                        onItemClick = onItemClick,
+                        onItemClick = { if (it == OwnerSettingsItemId.LOGOUT) showLogout = true else onItemClick(it) },
                     )
                 }
                 developerSection?.invoke()
             }
         }
     }
+
+    if (showLogout) LogoutConfirmation(onDismiss = { showLogout = false }, onLogout = onLogoutConfirm, colors = colors)
 }
 
 @Composable
@@ -401,6 +405,7 @@ private fun OwnerSettingsRow(
     colors: DagaraColorTokens,
     onClick: () -> Unit,
 ) {
+    val isLogout = row.id == OwnerSettingsItemId.LOGOUT
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -414,7 +419,7 @@ private fun OwnerSettingsRow(
         Icon(
             imageVector = row.icon,
             contentDescription = null,
-            tint = colors.teksKedua,
+            tint = if (isLogout) colors.merah else colors.teksKedua,
             modifier = Modifier.size(20.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
@@ -424,24 +429,27 @@ private fun OwnerSettingsRow(
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = colors.teks,
+                    color = if (isLogout) colors.merah else colors.teks,
                 ),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = row.subtitle,
-                style = berandaTextStyle(
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = colors.teksKedua,
-                ),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            row.subtitle?.let {
+                Text(
+                    text = it,
+                    style = berandaTextStyle(
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = colors.teksKedua,
+                    ),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         row.value?.let { OwnerSettingsValue(it, colors) }
-        Icon(
+        // Panah berarti membuka halaman; Keluar menanyakan dulu di tempat.
+        if (!isLogout) Icon(
             imageVector = OwnerIcons.ChevronRight,
             contentDescription = null,
             tint = colors.teksKedua,

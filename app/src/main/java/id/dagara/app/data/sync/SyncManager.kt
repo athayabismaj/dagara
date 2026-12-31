@@ -91,7 +91,7 @@ class SyncManager(
 
     suspend fun runOnce(includeFailed: Boolean = false): SyncResult {
         if (localAppSettingsDataSource.getDataMode() != AppDataMode.SYNC_SERVER) {
-            return skipped(sessionManager.resolveOwnerUserId(), includeFailed, SyncRunOutcome.SKIPPED, "Pengiriman data belum aktif di HP ini.") {
+            return skipped(sessionManager.resolveOwnerUserId(), includeFailed, SyncRunOutcome.SKIPPED, "Sinkronisasi belum aktif di HP ini.") {
                 SyncResult.Skipped(it)
             }
         }

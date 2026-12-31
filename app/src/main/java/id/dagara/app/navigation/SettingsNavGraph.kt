@@ -97,7 +97,6 @@ internal fun NavGraphBuilder.settingsGraph(
     page(AppRoute.Help) { host ->
         HelpRoute(
             host = host,
-            onSyncClick = { open(host.user.syncRoute()) },
             onSetupGuideClick = { open(AppRoute.OwnerOnboarding.route) }
                 .takeIf { AppRouteAccessPolicy.isAllowed(AppRoute.OwnerOnboarding.route, host.user) },
         )
@@ -106,6 +105,3 @@ internal fun NavGraphBuilder.settingsGraph(
 
 private fun SessionUser.profileRoute(): String =
     if (AppRouteAccessPolicy.isAllowed(AppRoute.AdminProfile.route, this)) AppRoute.AdminProfile.route else AppRoute.CashierProfile.route
-
-private fun SessionUser.syncRoute(): String =
-    if (AppRouteAccessPolicy.isAllowed(AppRoute.SyncCenter.route, this)) AppRoute.SyncCenter.route else AppRoute.CashierSync.route

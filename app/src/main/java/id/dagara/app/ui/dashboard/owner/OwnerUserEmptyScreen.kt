@@ -134,7 +134,7 @@ internal fun OwnerUserEmptyScreen(
     initialPhoneHeaderCollapsed: Boolean = false
 ) {
     OwnerSecondaryEmptyScaffold(
-        title = "Pengguna & akses",
+        title = "Karyawan",
         topBar = {
             UserTopBar(
                 isSearchExpanded = isSearchExpanded,
@@ -195,7 +195,7 @@ internal fun UserTopBar(
     modifier: Modifier = Modifier
 ) {
     OwnerSecondaryTopBar(
-        title = "Pengguna & akses",
+        title = "Karyawan",
         isSearchExpanded = isSearchExpanded,
         searchQuery = searchQuery,
         isFiltered = isFiltered,

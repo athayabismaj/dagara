@@ -10,9 +10,7 @@ import androidx.compose.ui.test.performScrollTo
 import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppRoute
-import id.dagara.app.ui.help.AboutContent
 import id.dagara.app.ui.help.HelpContent
-import id.dagara.app.ui.help.SupportContact
 import id.dagara.app.ui.help.previewSupportInfo
 import id.dagara.app.ui.kasir.shell.KasirSidebarSignals
 import id.dagara.app.ui.kasir.shell.KasirSyncNotice
@@ -20,6 +18,8 @@ import id.dagara.app.ui.kasir.shell.KasirSyncStatus
 import id.dagara.app.ui.settings.ProfileScreen
 import id.dagara.app.ui.settings.ProfileScreenUiModel
 import id.dagara.app.ui.settings.pages.SettingsPageFrame
+import id.dagara.app.ui.sync.SyncPageContent
+import id.dagara.app.ui.sync.previewSyncState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -47,21 +47,26 @@ internal class KasirPengaturanScreenshotTest(private val ukuran: String, private
         ) { KasirPengaturanRoute(kasir, onBack = {}, onOpen = { dibuka += it }, onLogout = {}) }
 
         rule.onNodeWithText("Belum diatur").assertIsDisplayed()
-        KasirPengaturanItem.entries.forEach { rule.onNodeWithTag("kasir-pengaturan-${it.name}").performScrollTo().performClick() }
-        assertEquals(KasirPengaturanItem.entries.map { it.route }, dibuka)
+        (KasirPengaturanItem.entries - KasirPengaturanItem.KELUAR).forEach { rule.onNodeWithTag("kasir-pengaturan-${it.name}").performScrollTo().performClick() }
+        assertEquals(KasirPengaturanItem.entries.mapNotNull { it.route }, dibuka)
+        rule.onNodeWithTag("kasir-pengaturan-KELUAR").performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun `bantuan dan tentang menjadi satu halaman`() {
+    fun `bantuan dan info`() {
         rule.potretKasir("bantuan", ukuran, layar, gelap) { colors ->
-            SettingsPageFrame("Bantuan", sidebar = null, colors = colors, onBack = {}, kasir = pengguna) {
-                HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, null, showLostPhoneTip = false, {}, {})
-                AboutContent("1.0.0", colors, storeName = "Toko Bangunan Demo · Pusat", terminalCode = "04")
+            SettingsPageFrame("Bantuan & info", sidebar = null, colors = colors, onBack = {}, kasir = pengguna) {
+                HelpContent("1.0.0", previewSupportInfo, true, "6281234567890", null, colors, isOwner = false, onSetupGuideClick = null, onWhatsAppClick = {})
             }
         }
-        rule.onNodeWithTag("help-lost-phone").assertDoesNotExist()
-        rule.onNodeWithTag("about-version").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Toko Bangunan Demo · Pusat").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("help-copy").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun sinkronisasi() = rule.potretKasir("sinkronisasi", ukuran, layar, gelap) { colors ->
+        SettingsPageFrame("Sinkronisasi", sidebar = null, colors = colors, onBack = {}, kasir = pengguna) {
+            SyncPageContent(previewSyncState, colors, {}, {}, {}, { _, _ -> }, onOpenReviews = null)
+        }
     }
 
     @Test

@@ -594,7 +594,7 @@ class CashierSyncRepositoryAndViewModelTest {
                 }
                 assertFalse(finishedState.isSyncing)
                 assertEquals(
-                    "2 data terkirim, 0 gagal. Ketuk Kirim sekarang untuk mencoba lagi.",
+                    "2 data terkirim, 0 gagal. Ketuk Sinkronkan sekarang untuk mencoba lagi.",
                     finishedState.feedbackMessage,
                 )
             } finally {

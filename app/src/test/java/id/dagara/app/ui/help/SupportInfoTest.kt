@@ -103,13 +103,16 @@ class SupportInfoTest {
     }
 
     @Test
-    fun emptyOrInvalidContactIsHidden() {
-        assertEquals(SupportContact(null, null), SupportContact.from("", " "))
-        assertNull(SupportContact.from("123", "bukan-email").whatsAppNumber)
-        assertNull(SupportContact.from("123", "bukan-email").email)
-        assertEquals(
-            SupportContact("6281234567890", "bantuan@contoh.id"),
-            SupportContact.from("0812-3456-7890", " bantuan@contoh.id "),
-        )
+    fun anEmptyOrInvalidWhatsAppNumberIsHidden() {
+        listOf("", " ", "123", "bukan nomor").forEach { assertNull(it, supportWhatsAppNumber(it)) }
+        assertEquals("6281234567890", supportWhatsAppNumber("0812-3456-7890"))
+        assertEquals("6281234567890", supportWhatsAppNumber("+62 812 3456 7890"))
+    }
+
+    @Test
+    fun theBrandIsWrittenOnce() {
+        assertEquals("Samsung SM-A155F", phoneModelName("samsung", "SM-A155F"))
+        assertEquals("Redmi Note 12", phoneModelName("Redmi", "Redmi Note 12"))
+        assertEquals("SM-A155F", phoneModelName("", "SM-A155F"))
     }
 }

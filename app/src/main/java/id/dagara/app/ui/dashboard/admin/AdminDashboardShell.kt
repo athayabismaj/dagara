@@ -177,8 +177,8 @@ internal fun AdminDestination.backofficePageTitle(): String? = when (this) {
     AdminDestination.ImportData -> "Impor data"
     AdminDestination.DataTransfer -> "Impor & ekspor data"
     AdminDestination.OperationalAudit -> "Riwayat aktivitas"
-    AdminDestination.UserManagement -> "Pengguna & akses"
-    AdminDestination.SyncCenter -> "Pengiriman data"
+    AdminDestination.UserManagement -> "Karyawan"
+    AdminDestination.SyncCenter -> "Sinkronisasi"
     AdminDestination.SyncReviews -> "Perlu ditinjau"
     AdminDestination.Settings -> "Pengaturan aplikasi"
     AdminDestination.StoreSettings -> "Identitas toko"
@@ -192,7 +192,7 @@ internal fun AdminDestination.backofficePageTitle(): String? = when (this) {
     AdminDestination.CashRounding -> "Pembulatan tunai"
     AdminDestination.BusinessHours -> "Jam buka toko"
     AdminDestination.CashierDevices -> "HP kasir"
-    AdminDestination.Help -> "Bantuan"
+    AdminDestination.Help -> "Bantuan & info"
     AdminDestination.NewTransaction -> "Transaksi baru"
 }
 

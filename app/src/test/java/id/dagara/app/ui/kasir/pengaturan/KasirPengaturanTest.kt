@@ -5,12 +5,16 @@ import id.dagara.app.data.repository.SyncMonitoringSnapshot
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.data.sync.BackendStatus
 import id.dagara.app.data.sync.OfflineStatus
+import id.dagara.app.navigation.AppRoute
 import id.dagara.app.navigation.AppRouteAccessPolicy
+import id.dagara.app.navigation.adminRouteOrNull
+import id.dagara.app.ui.dashboard.owner.OwnerSettingsItemId
 import id.dagara.app.ui.kasir.shell.KasirRowStatus
 import id.dagara.app.ui.kasir.shell.KasirSidebarSignals
 import id.dagara.app.ui.kasir.shell.KasirSyncStatus
 import id.dagara.app.ui.kasir.shell.kasirSyncNotice
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -19,13 +23,40 @@ class KasirPengaturanTest {
     private val online = OfflineStatus(isInternetOnline = true, backendStatus = BackendStatus.CONNECTED)
 
     @Test
-    fun `kasir melihat semua halamannya dalam satu daftar`() {
+    fun `kasir melihat semua halamannya dalam tiga kelompok`() {
         val baris = KasirPengaturanItem.visibleFor(kasir)
 
         assertEquals(
-            listOf("Pelanggan", "Penawaran (RAB)", "Printer & pemindai", "Profil", "Kunci aplikasi", "Pengiriman data", "Bantuan"),
-            baris.map { it.title },
+            listOf(
+                "Operasional" to listOf("Pelanggan", "Penawaran (RAB)", "Printer & pemindai"),
+                "Akun" to listOf("Profil", "Kunci aplikasi"),
+                "Aplikasi" to listOf("Sinkronisasi", "Bantuan & info", "Keluar"),
+            ),
+            baris.groupBy { it.kelompok.title }.mapValues { (_, isi) -> isi.map { it.title } }.toList(),
         )
+    }
+
+    @Test
+    fun `tiap baris membuka halamannya dan hanya Keluar yang tidak`() {
+        assertEquals(
+            listOf(
+                AppRoute.Customers, AppRoute.Quotations, AppRoute.CashierSettings, AppRoute.CashierProfile, AppRoute.AppLock,
+                AppRoute.CashierSync, AppRoute.Help, null,
+            ),
+            KasirPengaturanItem.entries.map { it.route },
+        )
+    }
+
+    @Test
+    fun `kasir tidak bisa membuka halaman pengaturan toko`() {
+        val milikPemilik = OwnerSettingsItemId.entries.filter {
+            it !in setOf(OwnerSettingsItemId.HELP, OwnerSettingsItemId.APP_LOCK, OwnerSettingsItemId.LOGOUT)
+        }
+
+        milikPemilik.forEach { baris ->
+            val halaman = baris.destination?.adminRouteOrNull("OWNER")
+            assertFalse("$baris terbuka untuk kasir", AppRouteAccessPolicy.isAllowed(halaman, kasir))
+        }
     }
 
     @Test
@@ -34,8 +65,9 @@ class KasirPengaturanTest {
 
         val baris = KasirPengaturanItem.visibleFor(terbatas)
 
-        assertEquals(KasirPengaturanItem.entries.filter { AppRouteAccessPolicy.isAllowed(it.route.route, terbatas) }, baris)
+        assertEquals(KasirPengaturanItem.entries.filter { it.route == null || AppRouteAccessPolicy.isAllowed(it.route!!.route, terbatas) }, baris)
         assertEquals(false, KasirPengaturanItem.PENAWARAN in baris)
+        assertEquals("Keluar selalu bisa", true, KasirPengaturanItem.KELUAR in baris)
     }
 
     @Test

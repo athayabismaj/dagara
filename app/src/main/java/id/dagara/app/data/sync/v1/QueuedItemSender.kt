@@ -65,7 +65,7 @@ class QueuedItemSender(
         return run?.let { problemOf(it, find()) } ?: QueuedSendResult.Busy
     }
 
-    /** Permintaan menunggu dari server dihormati, sama seperti "Kirim sekarang". */
+    /** Permintaan menunggu dari server dihormati, sama seperti "Sinkronkan sekarang". */
     private fun waitRequestedByServer(item: SyncQueueEntity): QueuedSendResult? {
         val remaining = item.nextAttemptAt - clockMillis()
         if (item.status != SyncStatus.PENDING || remaining <= 0 || SyncRetryPolicy.mayBypassDelay(item)) return null

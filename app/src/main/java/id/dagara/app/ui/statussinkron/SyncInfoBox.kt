@@ -56,7 +56,7 @@ internal val SyncBoxWidth = 264.dp
 /**
  * Kotak kecil dari tombol bundar. Menyinkronkan: ikon berputar, "x dari y perubahan terkirim.", tanpa tombol.
  * Gagal sinkron: jumlah belum terkirim, keterangan coba otomatis (hanya bila memang ada yang dicoba lagi
- * otomatis), "Coba lagi" (bila ada yang bisa dikirim ulang), dan tautan "Lihat di Pengiriman data" bila ada
+ * otomatis), "Coba lagi" (bila ada yang bisa dikirim ulang), dan tautan "Lihat di Sinkronisasi" bila ada
  * perubahan yang perlu diperiksa (CONFLICT tidak diselesaikan oleh "Coba lagi").
  */
 @Composable
@@ -141,7 +141,7 @@ fun SyncInfoBox(
             if (state.conflict > 0 && onOpenSyncPage != null) {
                 if (state.canRetry) Spacer(Modifier.height(8.dp))
                 SyncBoxLinkButton(
-                    label = "Lihat di Pengiriman data",
+                    label = "Lihat di Sinkronisasi",
                     colors = colors,
                     onClick = onOpenSyncPage,
                     modifier = Modifier.testTag(SYNC_BOX_OPEN_PAGE_TAG),

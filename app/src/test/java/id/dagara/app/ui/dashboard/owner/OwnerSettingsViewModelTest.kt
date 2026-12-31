@@ -61,7 +61,7 @@ class OwnerSettingsViewModelTest {
         val rows = rowValues(viewModel.values.value)
         assertEquals("Toko di HP", rows[OwnerSettingsItemId.STORE_IDENTITY])
         assertEquals("Tidak dibatasi", rows[OwnerSettingsItemId.BUSINESS_HOURS])
-        listOf(OwnerSettingsItemId.PAYMENT, OwnerSettingsItemId.USERS_ACCESS, OwnerSettingsItemId.CASHIER_DEVICES)
+        listOf(OwnerSettingsItemId.PAYMENT, OwnerSettingsItemId.EMPLOYEES, OwnerSettingsItemId.CASHIER_DEVICES)
             .forEach { assertNull("$it", rows[it]) }
     }
 

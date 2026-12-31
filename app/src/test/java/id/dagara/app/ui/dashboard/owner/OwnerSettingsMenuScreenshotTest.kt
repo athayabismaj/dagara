@@ -59,8 +59,9 @@ internal class OwnerSettingsMenuScreenshotTest(private val size: String, private
         show("menu", sample.copy(unsentCount = 3, values = sample.values.copy(reviewCount = 2))) { opened += it }
 
         val rows = buildOwnerSettingsSections(sample).flatMap { it.items }.map { it.id }
-        rows.forEach { rule.onNodeWithTag("owner-settings-item-${it.name}").performScrollTo().assertIsDisplayed().performClick() }
-        assertEquals(rows, opened)
+        (rows - OwnerSettingsItemId.LOGOUT).forEach { rule.onNodeWithTag("owner-settings-item-${it.name}").performScrollTo().assertIsDisplayed().performClick() }
+        assertEquals(rows - OwnerSettingsItemId.LOGOUT, opened)
+        rule.onNodeWithTag("owner-settings-item-LOGOUT").performScrollTo().assertIsDisplayed()
         assertEquals(OwnerSettingsItemId.entries.toSet(), rows.toSet())
     }
 

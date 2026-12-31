@@ -240,7 +240,7 @@ class CashierSyncViewModel(
                     _uiState.update {
                         it.copy(
                             isSyncing = latestRunnerRunning,
-                            feedbackMessage = "Pengiriman data belum aktif di HP ini.",
+                            feedbackMessage = "Sinkronisasi belum aktif di HP ini.",
                             isFeedbackError = true,
                         )
                     }
@@ -283,7 +283,7 @@ class CashierSyncViewModel(
         if (!hasNewSummary || summary == null) {
             return when {
                 remainingFailedCount > 0 ->
-                    "Selesai. Masih ada $remainingFailedCount data gagal terkirim. Ketuk Kirim sekarang untuk mencoba lagi." to true
+                    "Selesai. Masih ada $remainingFailedCount data gagal terkirim. Ketuk Sinkronkan sekarang untuk mencoba lagi." to true
                 snapshot.items.isEmpty() ->
                     "Semua data sudah terkirim." to false
                 else ->
@@ -292,7 +292,7 @@ class CashierSyncViewModel(
         }
 
         val retryFailedHint = if (remainingFailedCount > 0 && !summary.includedFailed) {
-            " Ketuk Kirim sekarang untuk mencoba lagi."
+            " Ketuk Sinkronkan sekarang untuk mencoba lagi."
         } else {
             ""
         }

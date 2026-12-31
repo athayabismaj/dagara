@@ -2,6 +2,10 @@ package id.dagara.app.ui.sync
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -61,7 +65,7 @@ class SyncPageTest {
     ) {
         composeRule.setContent {
             CompositionLocalProvider(LocalDagaraColors provides colors) {
-                SettingsPageFrame("Pengiriman data", sidebar = null, colors = colors, onBack = {}) {
+                SettingsPageFrame("Sinkronisasi", sidebar = null, colors = colors, onBack = {}) {
                     SyncPageContent(state, colors, { sends++ }, {}, { shared += it }, { _, _ -> }, openReviews.takeIf { isOwner }, reviewCount)
                 }
             }
@@ -109,17 +113,74 @@ class SyncPageTest {
     @Test
     fun theOwnerOpensReviewsFromHereEvenWhenThisPhoneHasNothingUnsent() {
         show(CashierSyncUiState(isInitialLoading = false, isServerOnline = true), isOwner = true, reviewCount = 2)
-        composeRule.onNodeWithText("2 data menunggu keputusanmu.").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("2 data dari kasir menunggu keputusanmu.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("sync-open-reviews").performScrollTo().performClick()
         assertEquals(1, reviewsOpened)
     }
 
     @Test
-    fun anUnknownReviewCountIsNotShownAsZero() {
-        show(previewSyncState, isOwner = true)
-        composeRule.onAllNodesWithText("menunggu keputusanmu", substring = true).assertCountEquals(0)
-        composeRule.onAllNodesWithText("Tidak ada yang menunggu.").assertCountEquals(0)
-        composeRule.onNodeWithTag("sync-open-reviews").performScrollTo().assertIsDisplayed()
+    fun reviewsAreHiddenWhenNoneAreWaitingOrTheCountIsUnknown() {
+        var count by mutableStateOf<Int?>(0)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors) {
+                SettingsPageFrame("Sinkronisasi", sidebar = null, colors = LightDagaraColors, onBack = {}) {
+                    SyncPageContent(previewSyncState, LightDagaraColors, {}, {}, {}, { _, _ -> }, openReviews, count)
+                }
+            }
+        }
+        composeRule.onAllNodesWithTag("sync-reviews").assertCountEquals(0)
+        count = null
+        composeRule.onAllNodesWithTag("sync-reviews").assertCountEquals(0)
+        count = 1
+        composeRule.onNodeWithTag("sync-reviews").assertIsDisplayed()
+    }
+
+    @Test
+    fun thePageReadsStatusThenButtonThenReviewsThenUnsentThenHistory() {
+        show(previewSyncState, isOwner = true, reviewCount = 2)
+        fun top(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().positionInRoot.y
+        val order = listOf(
+            composeRule.onNodeWithText("3 data belum terkirim"),
+            composeRule.onNodeWithText("Terakhir terkirim", substring = true),
+            composeRule.onNodeWithTag("sync-send-now"),
+            composeRule.onNodeWithTag("sync-reviews"),
+            composeRule.onNodeWithTag("sync-unsent"),
+            composeRule.onNodeWithTag("sync-history"),
+        ).map(::top)
+
+        assertEquals(order.sorted(), order)
+        composeRule.onNodeWithText("Sinkronkan sekarang").assertExists()
+        composeRule.onAllNodesWithText("%", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun sentDataStaysFoldedUntilOpened() {
+        show(previewSyncState)
+        composeRule.onNodeWithText("1 data sudah terkirim").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithTag("sync-item-queue-4").assertCountEquals(0)
+
+        composeRule.onNodeWithTag("sync-history-toggle").performScrollTo().performClick()
+        composeRule.onNodeWithTag("sync-item-queue-4").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithTag("sync-history-toggle").performScrollTo().performClick()
+        composeRule.onAllNodesWithTag("sync-item-queue-4").assertCountEquals(0)
+    }
+
+    @Test
+    fun dataTheOwnerDidNotRecordIsNotCountedAsSent() {
+        val sent = previewSyncState.items.last()
+        assertEquals("1 data sudah terkirim", historySummary(listOf(sent)))
+        assertEquals(
+            "2 data sudah terkirim, 1 data tidak dicatat",
+            historySummary(listOf(sent, sent, sent.copy(status = CashierSyncItemStatus.NOT_RECORDED))),
+        )
+    }
+
+    @Test
+    fun offlineExplainsWhyAndStillOffersACheck() {
+        show(previewSyncState.copy(isServerOnline = false, isInternetOnline = false))
+        composeRule.onNodeWithText("Tidak ada internet.", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("sync-check-connection").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -133,11 +194,11 @@ class SyncPageTest {
     fun emptyQueueSaysEverythingWasSent() {
         show(CashierSyncUiState(isInitialLoading = false, isServerOnline = true))
         composeRule.onNodeWithText("Semua data sudah terkirim").assertIsDisplayed()
-        composeRule.onNodeWithTag("sync-empty").assertIsDisplayed()
+        listOf("sync-unsent", "sync-history", "sync-reviews").forEach { composeRule.onAllNodesWithTag(it).assertCountEquals(0) }
     }
 
     @Test
-    fun oldShiftWarningIsShownFirst() {
+    fun oldShiftWarningIsShownRightUnderTheStatus() {
         val openedAt = 1_700_000_000_000L
         val alert = OfflineSessionAgePolicy.evaluateOpenedAt(openedAt, openedAt + 66 * OfflineSessionAgePolicy.MILLIS_PER_HOUR)!!
         show(previewSyncState.copy(offlineSessionAgeAlert = alert))

@@ -12,9 +12,7 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
-import id.dagara.app.ui.help.AboutContent
 import id.dagara.app.ui.help.HelpContent
-import id.dagara.app.ui.help.SupportContact
 import id.dagara.app.ui.help.previewSupportInfo
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
 import id.dagara.app.ui.settings.DeviceSettingsUiState
@@ -76,7 +74,7 @@ internal class HalamanBersamaPemilikScreenshotTest(private val ukuran: String, p
     }
 
     @Test
-    fun sinkronisasi() = capture("sinkronisasi", "Pengiriman data") {
+    fun sinkronisasi() = capture("sinkronisasi", "Sinkronisasi") {
         SyncPageContent(previewSyncState, colors, {}, {}, {}, { _, _ -> }, {}, reviewCount = 2)
     }
 
@@ -84,9 +82,8 @@ internal class HalamanBersamaPemilikScreenshotTest(private val ukuran: String, p
     fun imporEkspor() = capture("impor_ekspor", "Impor & ekspor data") { DataTransferContent({}, {}, colors) }
 
     @Test
-    fun bantuan() = capture("bantuan", "Bantuan") {
-        HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, {}, showLostPhoneTip = true, {}, {})
-        AboutContent("1.0.0", colors, storeName = "TB Maju Jaya", terminalCode = "01")
+    fun bantuan() = capture("bantuan", "Bantuan & info") {
+        HelpContent("1.0.0", previewSupportInfo, true, "6281234567890", null, colors, isOwner = true, onSetupGuideClick = {}, onWhatsAppClick = {})
     }
 
     @Test

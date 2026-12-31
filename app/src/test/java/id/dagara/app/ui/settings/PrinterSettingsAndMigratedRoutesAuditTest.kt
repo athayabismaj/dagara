@@ -220,7 +220,7 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
         }
 
         // B. OwnerSettingsRoute & Pengaturan kasir
-        composeRule.onNodeWithTag("owner-settings-item-USERS_ACCESS").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("owner-settings-item-EMPLOYEES").performScrollTo().assertIsDisplayed()
         routeStep = 3
         composeRule.waitForIdle()
 

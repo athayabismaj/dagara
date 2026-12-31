@@ -411,8 +411,8 @@ private fun PhoneUserDataLayout(
     initialHeaderCollapsed: Boolean = false
 ) {
     GreenCollapsingLazyHeader(
-        expandedTitle = "Pengguna & akses",
-        collapsedTitle = "Pengguna & akses",
+        expandedTitle = "Karyawan",
+        collapsedTitle = "Karyawan",
         avatar = {},
         customTopBar = {
             UserTopBar(
@@ -532,7 +532,7 @@ private fun TabletUserDataLayout(
                 onNavSelect = onNavSelect
             )
         },
-        title = "Pengguna & akses",
+        title = "Karyawan",
         avatar = {},
         customTopBar = {
             UserTopBar(

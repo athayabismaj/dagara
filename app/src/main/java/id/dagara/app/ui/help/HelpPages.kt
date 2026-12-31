@@ -5,35 +5,52 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import id.dagara.app.BuildConfig
 import id.dagara.app.data.remote.AppVersionInfo
 import id.dagara.app.data.repository.CashierSyncSnapshot
-import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.LocalTerminalIdentity
-import id.dagara.app.ui.common.displayStoreName
+import id.dagara.app.ui.components.notifications.rememberCopiedFlag
+import id.dagara.app.ui.settings.ProfileConfirmDialog
+import id.dagara.app.ui.settings.ProfileDimens
 import id.dagara.app.ui.settings.pages.Frame
-import id.dagara.app.ui.settings.pages.SettingsCard
 import id.dagara.app.ui.settings.pages.SettingsError
-import id.dagara.app.ui.settings.pages.SettingsHint
+import id.dagara.app.ui.settings.pages.SettingsLabel
 import id.dagara.app.ui.settings.pages.SettingsOutlineButton
 import id.dagara.app.ui.settings.pages.SettingsPageFrame
 import id.dagara.app.ui.settings.pages.SettingsPageHost
-import id.dagara.app.ui.settings.pages.SettingsValue
-import id.dagara.app.ui.settings.pages.SettingsWarning
+import id.dagara.app.ui.settings.profileTextStyle
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.rememberDagaraColors
@@ -41,7 +58,6 @@ import id.dagara.app.ui.theme.rememberDagaraColors
 @Composable
 internal fun HelpRoute(
     host: SettingsPageHost,
-    onSyncClick: () -> Unit,
     /** `null` = akun ini tidak menyiapkan toko. */
     onSetupGuideClick: (() -> Unit)? = null,
 ) {
@@ -51,11 +67,10 @@ internal fun HelpRoute(
     val syncFlow = remember(container) { container.cashierSyncRepository.observeSnapshot() }
     val sync by syncFlow.collectAsState(initial = null)
     val deviceCode = LocalTerminalIdentity.current.terminalCode
-    val storeName = LocalStoreIdentity.current.displayStoreName()
     val info = remember(sync, deviceCode, host.user) {
         SupportInfo.create(
             appVersion = "${AppVersionInfo.versionName} (${AppVersionInfo.versionCode})",
-            phoneModel = "${Build.MANUFACTURER} ${Build.MODEL}",
+            phoneModel = phoneModelName(Build.BRAND, Build.MODEL),
             androidVersion = Build.VERSION.RELEASE,
             user = host.user,
             deviceCode = deviceCode,
@@ -63,32 +78,22 @@ internal fun HelpRoute(
             sync = sync ?: CashierSyncSnapshot(),
         )
     }
-    val contact = remember { SupportContact.from(BuildConfig.SUPPORT_WHATSAPP, BuildConfig.SUPPORT_EMAIL) }
     var openError by remember { mutableStateOf<String?>(null) }
 
-    host.Frame(title = "Bantuan", colors = colors) {
+    host.Frame(title = "Bantuan & info", colors = colors) {
         HelpContent(
-            info = info.takeIf { sync != null },
-            contact = contact,
+            versionName = AppVersionInfo.versionName,
+            info = info,
+            isInfoReady = sync != null,
+            whatsAppNumber = remember { supportWhatsAppNumber(BuildConfig.SUPPORT_WHATSAPP) },
             error = openError,
             colors = colors,
-            onSyncClick = onSyncClick,
+            isOwner = host.hasOwnerSidebar,
             onSetupGuideClick = onSetupGuideClick,
-            showLostPhoneTip = host.hasOwnerSidebar,
             onWhatsAppClick = { number ->
                 val uri = Uri.parse("https://wa.me/$number").buildUpon().appendQueryParameter("text", info.asText()).build()
                 openError = "WhatsApp tidak bisa dibuka di HP ini.".takeUnless { context.open(Intent(Intent.ACTION_VIEW, uri)) }
             },
-            onEmailClick = { address ->
-                val uri = Uri.parse("mailto:$address?subject=${Uri.encode("Bantuan Dagara")}&body=${Uri.encode(info.asText())}")
-                openError = "Aplikasi email tidak bisa dibuka di HP ini.".takeUnless { context.open(Intent(Intent.ACTION_SENDTO, uri)) }
-            },
-        )
-        AboutContent(
-            versionName = AppVersionInfo.versionName,
-            colors = colors,
-            storeName = listOfNotNull(storeName, host.user.outletName).distinct().joinToString(" · "),
-            terminalCode = deviceCode,
         )
     }
 }
@@ -100,108 +105,131 @@ private fun Context.open(intent: Intent): Boolean = try {
     false
 }
 
-/** [info] `null` = jumlah data belum terkirim masih dihitung. */
+/** Satu daftar: nama di kiri, nilai atau tombol di kanan. */
 @Composable
 internal fun ColumnScope.HelpContent(
-    info: SupportInfo?,
-    contact: SupportContact,
+    versionName: String,
+    info: SupportInfo,
+    /** `false` = jumlah data belum terkirim masih dihitung, jadi infonya belum bisa disalin atau dikirim. */
+    isInfoReady: Boolean,
+    /** `null` = nomornya tidak diatur. */
+    whatsAppNumber: String?,
     error: String?,
     colors: DagaraColorTokens,
-    onSyncClick: () -> Unit,
+    /** Kasir tidak bisa menonaktifkan HP, jadi tidak melihat "HP hilang?". */
+    isOwner: Boolean,
     /** `null` = akun ini tidak menyiapkan toko. */
     onSetupGuideClick: (() -> Unit)?,
-    /** Hanya untuk pemilik: kasir tidak bisa menonaktifkan HP. */
-    showLostPhoneTip: Boolean,
     onWhatsAppClick: (String) -> Unit,
-    onEmailClick: (String) -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
-    var isCopied by remember(info) { mutableStateOf(false) }
+    val copied = rememberCopiedFlag()
+    var showLostPhone by rememberSaveable { mutableStateOf(false) }
 
-    if (info != null && info.unsentCount > 0) {
-        SettingsCard(title = "${info.unsentCount} data belum terkirim", colors = colors, modifier = Modifier.testTag("help-unsent")) {
-            SettingsWarning(
-                "Datanya aman di HP ini. Jangan hapus aplikasi, jangan hapus data aplikasi, dan jangan catat ulang penjualannya.",
-                colors,
-            )
-            SettingsOutlineButton("Buka Pengiriman data", onSyncClick, colors, Modifier.fillMaxWidth().testTag("help-open-sync"))
-        }
-    }
-
-    if (contact.whatsAppNumber != null || contact.email != null) {
-        SettingsCard(
-            title = "Hubungi kami",
-            description = "Info di bawah ikut disertakan. Kamu bisa membacanya sebelum mengirim.",
-            colors = colors,
-            modifier = Modifier.testTag("help-contact"),
-        ) {
-            contact.whatsAppNumber?.let {
-                SettingsOutlineButton("WhatsApp", { onWhatsAppClick(it) }, colors, Modifier.fillMaxWidth().testTag("help-whatsapp"))
-            }
-            contact.email?.let {
-                SettingsOutlineButton("Email", { onEmailClick(it) }, colors, Modifier.fillMaxWidth().testTag("help-email"))
-            }
-            SettingsError(error, colors)
-        }
-    }
-
-    if (showLostPhoneTip) {
-        SettingsCard(title = "HP hilang?", colors = colors, modifier = Modifier.testTag("help-lost-phone")) {
-            SettingsHint(
-                "Bila HP-mu hilang, segera ganti kata sandi di Profil. Bila HP kasir hilang, nonaktifkan di HP kasir.",
-                colors,
-            )
-        }
-    }
-
-    SettingsCard(
-        title = "Info untuk bantuan",
-        description = "Salin lalu kirim saat meminta bantuan. Tidak berisi kata sandi, PIN, atau data pelanggan.",
-        colors = colors,
-        modifier = Modifier.testTag("help-info"),
+    Surface(
+        color = colors.permukaan,
+        shape = RoundedCornerShape(ProfileDimens.cardRadius),
+        border = BorderStroke(1.dp, colors.garis),
+        modifier = Modifier.fillMaxWidth().testTag("help-list"),
     ) {
-        if (info == null) {
-            SettingsHint("Memuat info…", colors)
-        } else {
-            info.rows.forEach { (label, value) -> SettingsValue(label, value, colors) }
-            SettingsOutlineButton(
-                text = if (isCopied) "Tersalin" else "Salin info",
+        Column {
+            HelpValueRow("Versi aplikasi", versionName, colors, "help-version")
+            HelpDivider(colors)
+            HelpValueRow("HP ini", "${info.phoneModel}, Android ${info.androidVersion}", colors, "help-phone")
+            HelpDivider(colors)
+            HelpValueRow("Kode usaha", info.businessCode, colors, "help-business-code")
+            HelpDivider(colors)
+            HelpValueRow("Nomor kasir", info.deviceCode, colors, "help-cashier-number")
+            if (onSetupGuideClick != null) {
+                HelpDivider(colors)
+                HelpActionRow("Panduan memulai", "Mulai", onSetupGuideClick, colors, "help-setup-guide")
+            }
+            if (isOwner) {
+                HelpDivider(colors)
+                HelpActionRow("HP hilang?", "Lihat", { showLostPhone = true }, colors, "help-lost-phone")
+            }
+            if (whatsAppNumber != null) {
+                HelpDivider(colors)
+                HelpActionRow("Hubungi kami", "WhatsApp", { onWhatsAppClick(whatsAppNumber) }, colors, "help-whatsapp", isInfoReady)
+            }
+            HelpDivider(colors)
+            HelpActionRow(
+                title = "Info untuk bantuan",
+                action = if (copied.isCopied) "Tersalin" else "Salin",
                 onClick = {
                     clipboard.setText(AnnotatedString(info.asText()))
-                    isCopied = true
+                    copied.mark()
                 },
                 colors = colors,
-                modifier = Modifier.fillMaxWidth().testTag("help-copy"),
+                testTag = "help-copy",
+                enabled = isInfoReady,
             )
         }
     }
+    SettingsError(error, colors)
 
-    if (onSetupGuideClick != null) {
-        SettingsCard(
-            title = "Panduan memulai",
-            description = "Lihat lagi langkah menyiapkan toko.",
+    if (showLostPhone) {
+        ProfileConfirmDialog(
+            title = "HP hilang?",
+            message = "Bila HP-mu hilang, segera ganti kata sandi di Profil. Bila HP kasir hilang, nonaktifkan di HP kasir.",
+            confirmLabel = null,
+            dismissLabel = "Tutup",
+            isDanger = false,
             colors = colors,
-        ) {
-            SettingsOutlineButton("Buka panduan", onSetupGuideClick, colors, Modifier.fillMaxWidth().testTag("help-setup-guide"))
-        }
+            onDismiss = { showLostPhone = false },
+            onConfirm = {},
+            dialogTestTag = "help-lost-phone-dialog",
+        )
     }
 }
 
 @Composable
-internal fun ColumnScope.AboutContent(
-    versionName: String,
-    colors: DagaraColorTokens,
-    /** Supaya bisa disebut saat menelepon. */
-    storeName: String? = null,
-    terminalCode: String? = null,
-) {
-    SettingsCard(title = "Dagara", description = "Catatan dagang untuk toko bangunan.", colors = colors) {
-        SettingsValue("Versi aplikasi", versionName, colors, valueTestTag = "about-version")
-        storeName?.takeIf(String::isNotBlank)?.let { SettingsValue("Toko", it, colors) }
-        terminalCode?.takeIf(String::isNotBlank)?.let { SettingsValue("HP kasir", it, colors) }
-        SettingsHint("Penjualan tetap bisa dicatat saat offline dan dikirim sendiri setelah HP tersambung.", colors)
+private fun HelpDivider(colors: DagaraColorTokens) = HorizontalDivider(thickness = 1.dp, color = colors.garis)
+
+@Composable
+private fun HelpValueRow(title: String, value: String, colors: DagaraColorTokens, testTag: String) {
+    HelpRow(title, colors, Modifier.semantics(mergeDescendants = true) {}.testTag(testTag)) {
+        Text(
+            text = value.trim().ifEmpty { "Belum ada" },
+            style = profileTextStyle(14.sp, 20.sp, color = colors.teksKedua).copy(textAlign = TextAlign.End),
+            modifier = Modifier.weight(VALUE_WEIGHT),
+        )
     }
 }
+
+@Composable
+private fun HelpActionRow(
+    title: String,
+    action: String,
+    onClick: () -> Unit,
+    colors: DagaraColorTokens,
+    testTag: String,
+    enabled: Boolean = true,
+) {
+    HelpRow(title, colors) {
+        SettingsOutlineButton(action, onClick, colors, Modifier.widthIn(min = 104.dp).testTag(testTag), enabled = enabled)
+    }
+}
+
+@Composable
+private fun HelpRow(
+    title: String,
+    colors: DagaraColorTokens,
+    modifier: Modifier = Modifier,
+    trailing: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) { SettingsLabel(title, colors) }
+        trailing()
+    }
+}
+
+/** Nilai panjang seperti nama HP mendapat ruang lebih daripada judulnya. */
+private const val VALUE_WEIGHT = 1.4f
 
 internal val previewSupportInfo = SupportInfo(
     appVersion = "1.0.0 (1)",
@@ -217,14 +245,13 @@ internal val previewSupportInfo = SupportInfo(
     lastProblemCode = "TERMINAL_DEVICE_MISMATCH",
 )
 
-@Preview(widthDp = 412, heightDp = 1100)
+@Preview(widthDp = 412, heightDp = 760)
 @Composable
 private fun HelpPreview() {
     DagaraTheme {
         val colors = rememberDagaraColors()
-        SettingsPageFrame(title = "Bantuan", sidebar = null, colors = colors, onBack = {}) {
-            HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, {}, showLostPhoneTip = true, {}, {})
-            AboutContent("1.0.0", colors)
+        SettingsPageFrame(title = "Bantuan & info", sidebar = null, colors = colors, onBack = {}) {
+            HelpContent("1.0.0", previewSupportInfo, true, "6281234567890", null, colors, isOwner = true, onSetupGuideClick = {}, onWhatsAppClick = {})
         }
     }
 }

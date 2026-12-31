@@ -71,7 +71,7 @@ class OwnerUserEmptyBehaviorTest {
 
         // Secondary page hides bottom nav
         composeRule.onNodeWithTag("nav-HOME").assertDoesNotExist()
-        composeRule.onNodeWithText("Pengguna & akses").assertIsDisplayed()
+        composeRule.onNodeWithText("Karyawan").assertIsDisplayed()
         composeRule.onNodeWithText("Total pengguna").assertIsDisplayed()
         composeRule.onNodeWithTag("user-total-count").assertTextEquals("0")
         composeRule.onNodeWithText("Aktif").assertIsDisplayed()

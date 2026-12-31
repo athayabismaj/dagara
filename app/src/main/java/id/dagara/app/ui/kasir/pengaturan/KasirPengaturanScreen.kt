@@ -1,6 +1,7 @@
 package id.dagara.app.ui.kasir.pengaturan
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -22,10 +27,11 @@ import id.dagara.app.data.remote.AppVersionInfo
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppRoute
 import id.dagara.app.navigation.AppRouteAccessPolicy
+import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
-import id.dagara.app.ui.kasir.shell.KasirMenuCard
 import id.dagara.app.ui.kasir.shell.KasirMenuEntry
+import id.dagara.app.ui.kasir.shell.KasirMenuSection
 import id.dagara.app.ui.kasir.shell.KasirPageHeader
 import id.dagara.app.ui.kasir.shell.KasirRowStatus
 import id.dagara.app.ui.kasir.shell.KasirSidebarSignals
@@ -39,15 +45,30 @@ import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.rememberDagaraColors
 
-/** Halaman yang dibuka dari Pengaturan kasir, urut dari atas. */
-internal enum class KasirPengaturanItem(val title: String, val subtitle: String, val route: AppRoute) {
-    PELANGGAN("Pelanggan", "Data dan riwayat belanja pelanggan", AppRoute.Customers),
-    PENAWARAN("Penawaran (RAB)", "Penawaran harga yang disimpan", AppRoute.Quotations),
-    PRINTER("Printer & pemindai", "Printer struk dan bunyi pemindai", AppRoute.CashierSettings),
-    PROFIL("Profil", "Kata sandi dan PIN", AppRoute.CashierProfile),
-    KUNCI("Kunci aplikasi", "Kapan aplikasi meminta PIN", AppRoute.AppLock),
-    SINKRONISASI("Pengiriman data", "Kirim dan terima data", AppRoute.CashierSync),
-    BANTUAN("Bantuan", "Hubungi kami dan versi aplikasi", AppRoute.Help),
+/** Judul kelompok di Pengaturan kasir, sama dengan milik pemilik. */
+internal enum class KasirPengaturanKelompok(val title: String) {
+    OPERASIONAL("Operasional"),
+    AKUN("Akun"),
+    APLIKASI("Aplikasi"),
+}
+
+/** Baris Pengaturan kasir, urut dari atas. [route] `null` = tidak membuka halaman. */
+internal enum class KasirPengaturanItem(
+    val kelompok: KasirPengaturanKelompok,
+    val title: String,
+    val subtitle: String?,
+    val route: AppRoute?,
+) {
+    PELANGGAN(KasirPengaturanKelompok.OPERASIONAL, "Pelanggan", "Data dan riwayat belanja pelanggan", AppRoute.Customers),
+    PENAWARAN(KasirPengaturanKelompok.OPERASIONAL, "Penawaran (RAB)", "Penawaran harga yang disimpan", AppRoute.Quotations),
+    PRINTER(KasirPengaturanKelompok.OPERASIONAL, "Printer & pemindai", "Printer struk dan bunyi pemindai", AppRoute.CashierSettings),
+    PROFIL(KasirPengaturanKelompok.AKUN, "Profil", "Kata sandi dan PIN", AppRoute.CashierProfile),
+    KUNCI(KasirPengaturanKelompok.AKUN, "Kunci aplikasi", "Kapan aplikasi meminta PIN", AppRoute.AppLock),
+    SINKRONISASI(KasirPengaturanKelompok.APLIKASI, "Sinkronisasi", "Kirim dan terima data", AppRoute.CashierSync),
+    BANTUAN(KasirPengaturanKelompok.APLIKASI, "Bantuan & info", "Nomor kasir dan info HP ini", AppRoute.Help),
+
+    /** Meminta konfirmasi keluar akun. */
+    KELUAR(KasirPengaturanKelompok.APLIKASI, "Keluar", null, null),
     ;
 
     val icon: ImageVector
@@ -59,12 +80,13 @@ internal enum class KasirPengaturanItem(val title: String, val subtitle: String,
             KUNCI -> Icons.Outlined.Lock
             SINKRONISASI -> OwnerIcons.SyncArrows
             BANTUAN -> Icons.AutoMirrored.Outlined.HelpOutline
+            KELUAR -> OwnerIcons.Logout
         }
 
     companion object {
         /** Yang tampil sama dengan yang boleh dibuka: aturannya milik penjaga halaman. */
         fun visibleFor(user: SessionUser): List<KasirPengaturanItem> =
-            entries.filter { AppRouteAccessPolicy.isAllowed(it.route.route, user) }
+            entries.filter { it.route == null || AppRouteAccessPolicy.isAllowed(it.route.route, user) }
     }
 }
 
@@ -84,7 +106,7 @@ internal fun KasirPengaturanItem.status(signals: KasirSidebarSignals, userName: 
         KasirSyncStatus.OFFLINE -> KasirRowStatus("Offline", KasirRowStatus.Tone.WARNING)
         KasirSyncStatus.GAGAL -> KasirRowStatus("Gagal", KasirRowStatus.Tone.DANGER)
     }
-    KasirPengaturanItem.PELANGGAN, KasirPengaturanItem.PENAWARAN -> null
+    KasirPengaturanItem.PELANGGAN, KasirPengaturanItem.PENAWARAN, KasirPengaturanItem.KELUAR -> null
 }
 
 private fun SettingsRowValue.toRowStatus() = KasirRowStatus(
@@ -96,7 +118,7 @@ private fun SettingsRowValue.toRowStatus() = KasirRowStatus(
     },
 )
 
-private fun KasirPengaturanItem.subtitle(signals: KasirSidebarSignals): String =
+private fun KasirPengaturanItem.subtitle(signals: KasirSidebarSignals): String? =
     signals.sync.message.takeIf {
         // Jumlah yang belum terkirim sudah tertulis di kanan baris.
         this == KasirPengaturanItem.SINKRONISASI && it.isNotBlank() && signals.sync.status != KasirSyncStatus.BELUM_TERKIRIM
@@ -116,7 +138,8 @@ internal fun KasirPengaturanRoute(
             signals = LocalKasirSidebarSignals.current,
             userName = user.name,
             onBack = onBack,
-            onOpen = { onOpen(it.route) },
+            onOpen = { item -> item.route?.let(onOpen) },
+            onLogout = onLogout,
             colors = colors,
         )
     }
@@ -130,8 +153,10 @@ internal fun KasirPengaturanScreen(
     onBack: () -> Unit,
     onOpen: (KasirPengaturanItem) -> Unit,
     modifier: Modifier = Modifier,
+    onLogout: () -> Unit = {},
     colors: DagaraColorTokens = rememberDagaraColors(),
 ) {
+    var showLogout by rememberSaveable { mutableStateOf(false) }
     DagaraSystemBarAppearance(lightStatusBars = !colors.isDark, lightNavigationBars = !colors.isDark)
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(colors.latar)) {
         val isTablet = maxWidth >= OwnerBerandaDimens.hpBreakpoint
@@ -145,23 +170,30 @@ internal fun KasirPengaturanScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = gutter, vertical = if (isTablet) 24.dp else 16.dp)
                     .testTag("kasir-pengaturan"),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                KasirMenuCard(
-                    entries = items.map { item ->
-                        KasirMenuEntry(
-                            title = item.title,
-                            subtitle = item.subtitle(signals),
-                            icon = item.icon,
-                            testTag = "kasir-pengaturan-${item.name}",
-                            status = item.status(signals, userName),
-                            onClick = { onOpen(item) },
-                        )
-                    },
-                    colors = colors,
-                )
+                items.groupBy { it.kelompok }.forEach { (kelompok, isi) ->
+                    KasirMenuSection(
+                        title = kelompok.title,
+                        entries = isi.map { item ->
+                            val isLogout = item == KasirPengaturanItem.KELUAR
+                            KasirMenuEntry(
+                                title = item.title,
+                                subtitle = item.subtitle(signals),
+                                icon = item.icon,
+                                testTag = "kasir-pengaturan-${item.name}",
+                                status = item.status(signals, userName),
+                                isDanger = isLogout,
+                                onClick = { if (isLogout) showLogout = true else onOpen(item) },
+                            )
+                        },
+                        colors = colors,
+                    )
+                }
             }
         }
     }
+    if (showLogout) LogoutConfirmation(onDismiss = { showLogout = false }, onLogout = onLogout, colors = colors)
 }
 
 @Preview(widthDp = 390, heightDp = 760)

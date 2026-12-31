@@ -132,14 +132,9 @@ val sentryEnvironment = providers.gradleProperty("DAGARA_SENTRY_ENV")
     ?.takeIf { it.isNotEmpty() }
     ?: "production"
 
-/** Kontak di halaman Bantuan; kosong = tombolnya tidak tampil. */
+/** Nomor WhatsApp di halaman Bantuan & info; kosong = tombolnya tidak tampil. */
 val supportWhatsApp = providers.gradleProperty("DAGARA_SUPPORT_WHATSAPP")
     .orElse(providers.environmentVariable("DAGARA_SUPPORT_WHATSAPP"))
-    .orNull
-    ?.trim()
-    .orEmpty()
-val supportEmail = providers.gradleProperty("DAGARA_SUPPORT_EMAIL")
-    .orElse(providers.environmentVariable("DAGARA_SUPPORT_EMAIL"))
     .orNull
     ?.trim()
     .orEmpty()
@@ -230,7 +225,6 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SUPPORT_WHATSAPP", "\"${escapeBuildConfigString(supportWhatsApp)}\"")
-        buildConfigField("String", "SUPPORT_EMAIL", "\"${escapeBuildConfigString(supportEmail)}\"")
     }
 
     signingConfigs {

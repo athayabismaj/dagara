@@ -27,9 +27,7 @@ import id.dagara.app.data.printer.PrinterConnectionType
 import id.dagara.app.data.repository.v1.BankAccount
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
-import id.dagara.app.ui.help.AboutContent
 import id.dagara.app.ui.help.HelpContent
-import id.dagara.app.ui.help.SupportContact
 import id.dagara.app.ui.help.previewSupportInfo
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
 import id.dagara.app.ui.settings.BankAccountsUiState
@@ -190,22 +188,6 @@ class SettingsPagesUiTest {
         assertEquals(1, backCount)
     }
 
-    @Test
-    fun supportButtonsOnlyShowWhenContactIsConfigured() {
-        var contact by mutableStateOf(SupportContact(null, null))
-        show("Bantuan") {
-            HelpContent(previewSupportInfo, contact, null, LightDagaraColors, {}, null, showLostPhoneTip = false, {}, {})
-        }
-
-        composeRule.onNodeWithTag("help-contact").assertDoesNotExist()
-        composeRule.onNodeWithTag("help-setup-guide").assertDoesNotExist()
-        composeRule.onNodeWithTag("help-copy").performScrollTo().assertIsDisplayed()
-
-        contact = SupportContact("6281234567890", null)
-        composeRule.onNodeWithTag("help-whatsapp").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("help-email").assertDoesNotExist()
-    }
-
     // ─── Gambar ───────────────────────────────────────────────────────────────
 
     private fun captureIdentity(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
@@ -224,9 +206,8 @@ class SettingsPagesUiTest {
     }
 
     private fun captureHelp(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
-        show("Bantuan", colors, withSidebar) {
-            HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, {}, showLostPhoneTip = true, {}, {})
-            AboutContent("1.0.0", colors, storeName = "TB Maju Jaya", terminalCode = "01")
+        show("Bantuan & info", colors, withSidebar) {
+            HelpContent("1.0.0", previewSupportInfo, true, "6281234567890", null, colors, isOwner = true, onSetupGuideClick = {}, onWhatsAppClick = {})
         }
         capture(name)
     }

@@ -51,13 +51,15 @@ class BackofficeNavigationFlowTest {
 
     @Test fun childHeadersDescribeActualPageAndNotOtherMenu() {
         assertNull(backofficeRouteTitle(null, "OWNER"))
-        assertEquals("Pengguna & akses", backofficeRouteTitle(AppRoute.UserManagement.route, "OWNER"))
+        assertEquals("Karyawan", backofficeRouteTitle(AppRoute.UserManagement.route, "OWNER"))
         assertEquals("Ekspor data", backofficeRouteTitle(AppRoute.DataExport.route, "OWNER"))
         assertEquals("Stok", backofficeRouteTitle(AppRoute.StockReport.route, "OWNER"))
         assertEquals("Pelanggan", backofficeRouteTitle(AppRoute.Customers.route, "OWNER"))
         assertEquals("Printer & pemindai", backofficeRouteTitle(AppRoute.AdminDeviceSettings.route, "OWNER"))
         assertEquals("Tampilan struk", backofficeRouteTitle(AppRoute.AdminReceiptSettings.route, "OWNER"))
         assertEquals("Profil", backofficeRouteTitle(AppRoute.AdminProfile.route, "OWNER"))
+        assertEquals("Sinkronisasi", backofficeRouteTitle(AppRoute.SyncCenter.route, "OWNER"))
+        assertEquals("Bantuan & info", backofficeRouteTitle(AppRoute.Help.route, "OWNER"))
     }
 
     @Test fun `admin and cashier never receive owner menu parent behavior`() {

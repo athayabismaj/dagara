@@ -83,16 +83,13 @@ internal data class SupportInfo(
 private fun CashierSyncItemUi.isUnsent(): Boolean =
     status != CashierSyncItemStatus.SYNCED && status != CashierSyncItemStatus.NOT_RECORDED
 
-/** Kontak bantuan dari konfigurasi build. Yang kosong atau tidak sah tidak tampil. */
-internal data class SupportContact(val whatsAppNumber: String?, val email: String?) {
-    companion object {
-        private val Email = Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")
+/** Nomor WhatsApp bantuan dari konfigurasi build; `null` bila kosong atau tidak sah, jadi tombolnya tidak tampil. */
+internal fun supportWhatsAppNumber(configured: String): String? = configured.filter(Char::isDigit)
+    .let { if (it.startsWith("0")) "62" + it.drop(1) else it }
+    .takeIf { it.length in 10..15 }
 
-        fun from(whatsApp: String, email: String) = SupportContact(
-            whatsAppNumber = whatsApp.filter(Char::isDigit)
-                .let { if (it.startsWith("0")) "62" + it.drop(1) else it }
-                .takeIf { it.length in 10..15 },
-            email = email.trim().takeIf(Email::matches),
-        )
-    }
+/** Merek dan model, misalnya "Samsung SM-A155F". Sebagian merek sudah menulis namanya di model. */
+internal fun phoneModelName(brand: String, model: String): String {
+    val name = brand.trim().replaceFirstChar(Char::uppercaseChar)
+    return if (model.trim().startsWith(name, ignoreCase = true)) model.trim() else "$name ${model.trim()}".trim()
 }

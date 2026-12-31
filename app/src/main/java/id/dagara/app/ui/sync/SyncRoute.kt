@@ -21,7 +21,7 @@ import id.dagara.app.ui.settings.pages.SettingsPageHost
 import id.dagara.app.ui.theme.rememberDagaraColors
 import kotlinx.coroutines.delay
 
-/** Halaman Pengiriman data untuk kedua peran: data di HP ini milik akun yang sedang masuk. */
+/** Halaman Sinkronisasi untuk kedua peran: data di HP ini milik akun yang sedang masuk. */
 @Composable
 internal fun SyncRoute(
     host: SettingsPageHost,
@@ -63,7 +63,7 @@ internal fun SyncRoute(
     val reviewCount by reviews.pendingCountFlow.collectAsStateWithLifecycle()
     if (onOpenReviews != null) LaunchedEffect(reviews) { runSuspendCatching { reviews.getPendingCount() } }
 
-    host.Frame("Pengiriman data", colors) {
+    host.Frame("Sinkronisasi", colors) {
         SyncPageContent(
             state = state,
             colors = colors,
