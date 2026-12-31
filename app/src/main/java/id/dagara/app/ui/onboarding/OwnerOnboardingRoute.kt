@@ -62,7 +62,6 @@ internal fun OwnerOnboardingRoute(
         onTaxRateChanged = viewModel::onTaxRateChanged,
         onTaxModeChanged = viewModel::onTaxModeChanged,
         onTaxLabelChanged = viewModel::onTaxLabelChanged,
-        onStoreNpwpChanged = viewModel::onStoreNpwpChanged,
         onCashRoundingUnitChanged = viewModel::onCashRoundingUnitChanged,
         onCashRoundingRuleChanged = viewModel::onCashRoundingRuleChanged,
         onSaveTaxAndAdvance = viewModel::saveTaxAndAdvance,

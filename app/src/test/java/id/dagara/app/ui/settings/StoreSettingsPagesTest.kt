@@ -75,16 +75,19 @@ class StoreSettingsPagesTest {
         val identity = openPage(StoreSettingsPage.IDENTITY)
         val tax = openPage(StoreSettingsPage.TAX)
         val receipt = openPage(StoreSettingsPage.RECEIPT)
-        val rules = openPage(StoreSettingsPage.CASHIER_RULES)
+        val discount = openPage(StoreSettingsPage.DISCOUNT)
+        val rounding = openPage(StoreSettingsPage.ROUNDING)
 
         identity.edit { copy(storeName = "TB Baru", address = "Jl. Baru 2") }
         saveAndExpectSuccess(identity)
-        tax.edit { copy(taxRate = "12", npwp = "09.999") }
+        tax.edit { copy(taxRate = "12") }
         saveAndExpectSuccess(tax)
         receipt.edit { copy(receiptFooter = "Sampai jumpa") }
         saveAndExpectSuccess(receipt)
-        rules.edit { copy(cashRoundingUnit = 500, offlinePinDays = "3", approvalMinutes = "8") }
-        saveAndExpectSuccess(rules)
+        discount.edit { copy(cashierDiscountLimit = "7,5") }
+        saveAndExpectSuccess(discount)
+        rounding.edit { copy(cashRoundingUnit = 500) }
+        saveAndExpectSuccess(rounding)
         // Halaman pertama masih menyimpan nilai lama untuk kolom halaman lain.
         identity.edit { copy(phone = "0811") }
         saveAndExpectSuccess(identity)
@@ -98,12 +101,22 @@ class StoreSettingsPagesTest {
             assertEquals("Sampai jumpa", outlet.receiptFooter)
             assertTrue(outlet.showLogoOnReceipt)
             assertEquals(12.0, taxRate, 0.0)
-            assertEquals("09.999", npwp)
             assertEquals(500, cashRoundingUnit)
-            assertEquals(3, offlinePinValidDays)
-            assertEquals(8, managerApprovalTtlMinutes)
-            assertEquals(15.0, cashierDiscountLimitPct, 0.0)
+            assertEquals(7.5, cashierDiscountLimitPct, 0.0)
         }
+    }
+
+    /** Tidak bisa diubah dari aplikasi, tetapi nilai yang sudah ada di server tidak boleh ikut hilang. */
+    @Test
+    fun valuesNotShownInTheAppAreSentBackUnchanged() = runTest(dispatcher) {
+        saveAndExpectSuccess(openPage(StoreSettingsPage.TAX).apply { edit { copy(taxEnabled = false) } })
+        saveAndExpectSuccess(openPage(StoreSettingsPage.DISCOUNT).apply { edit { copy(cashierDiscountLimit = "5") } })
+        saveAndExpectSuccess(openPage(StoreSettingsPage.ROUNDING).apply { edit { copy(cashRoundingUnit = 100) } })
+
+        assertEquals(3, server.settingsPuts)
+        assertEquals("01.234", server.settings.npwp)
+        assertEquals(30, server.settings.offlinePinValidDays)
+        assertEquals(12, server.settings.managerApprovalTtlMinutes)
     }
 
     @Test
@@ -114,7 +127,7 @@ class StoreSettingsPagesTest {
         assertEquals(2, server.outletPuts)
 
         saveAndExpectSuccess(openPage(StoreSettingsPage.TAX).apply { edit { copy(taxLabel = "Pajak") } })
-        saveAndExpectSuccess(openPage(StoreSettingsPage.CASHIER_RULES).apply { edit { copy(cashierDiscountLimit = "7,5") } })
+        saveAndExpectSuccess(openPage(StoreSettingsPage.DISCOUNT).apply { edit { copy(cashierDiscountLimit = "7,5") } })
         assertEquals(2, server.settingsPuts)
         assertEquals(2, server.outletPuts)
         assertEquals(7.5, server.settings.cashierDiscountLimitPct, 0.0)
@@ -123,30 +136,25 @@ class StoreSettingsPagesTest {
     @Test
     fun blankOptionalFieldsAreCleared() = runTest(dispatcher) {
         saveAndExpectSuccess(openPage(StoreSettingsPage.IDENTITY).apply { edit { copy(address = " ", branchLabel = "") } })
-        saveAndExpectSuccess(openPage(StoreSettingsPage.TAX).apply { edit { copy(npwp = "") } })
 
         assertNull(server.settings.outlet.address)
         assertEquals("", server.settings.outlet.branchLabel)
-        assertEquals("", server.settings.npwp)
         assertEquals("0812", server.settings.outlet.phone)
     }
 
     @Test
     fun valuesOutsideServerLimitsAreRejectedBeforeSending() = runTest(dispatcher) {
-        val rules = openPage(StoreSettingsPage.CASHIER_RULES)
-        rules.edit { copy(offlinePinDays = "31", approvalMinutes = "16", cashierDiscountLimit = "100.5") }
-        rules.save()
+        val discount = openPage(StoreSettingsPage.DISCOUNT)
+        discount.edit { copy(cashierDiscountLimit = "100.5") }
+        discount.save()
         advanceUntilIdle()
-        assertEquals(
-            setOf(StoreSettingsField.OFFLINE_PIN_DAYS, StoreSettingsField.APPROVAL_MINUTES, StoreSettingsField.CASHIER_DISCOUNT),
-            rules.uiState.value.fieldErrors.keys,
-        )
+        assertEquals(setOf(StoreSettingsField.CASHIER_DISCOUNT), discount.uiState.value.fieldErrors.keys)
 
         val tax = openPage(StoreSettingsPage.TAX)
-        tax.edit { copy(npwp = "9".repeat(31)) }
+        tax.edit { copy(taxLabel = "9".repeat(51)) }
         tax.save()
         advanceUntilIdle()
-        assertEquals(setOf(StoreSettingsField.NPWP), tax.uiState.value.fieldErrors.keys)
+        assertEquals(setOf(StoreSettingsField.TAX_LABEL), tax.uiState.value.fieldErrors.keys)
 
         // Emoji dihitung satu huruf, sama seperti server.
         val identity = openPage(StoreSettingsPage.IDENTITY)
@@ -202,7 +210,8 @@ class StoreSettingsPagesTest {
             taxEnabled = true,
             taxRate = 11.0,
             npwp = "01.234",
-            managerApprovalTtlMinutes = 5,
+            offlinePinValidDays = 30,
+            managerApprovalTtlMinutes = 12,
             outlet = SettingsOutletDto(
                 id = "out-1",
                 code = "01",

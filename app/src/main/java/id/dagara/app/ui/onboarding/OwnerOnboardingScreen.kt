@@ -84,7 +84,6 @@ internal fun OwnerOnboardingScreen(
     onTaxRateChanged: (String) -> Unit,
     onTaxModeChanged: (String) -> Unit,
     onTaxLabelChanged: (String) -> Unit,
-    onStoreNpwpChanged: (String) -> Unit,
     onCashRoundingUnitChanged: (Int) -> Unit,
     onCashRoundingRuleChanged: (String) -> Unit,
     onSaveTaxAndAdvance: () -> Unit,
@@ -219,7 +218,6 @@ internal fun OwnerOnboardingScreen(
                             onTaxRateChanged = onTaxRateChanged,
                             onTaxModeChanged = onTaxModeChanged,
                             onTaxLabelChanged = onTaxLabelChanged,
-                            onStoreNpwpChanged = onStoreNpwpChanged,
                             onCashRoundingUnitChanged = onCashRoundingUnitChanged,
                             onCashRoundingRuleChanged = onCashRoundingRuleChanged,
                             onSaveTaxAndAdvance = onSaveTaxAndAdvance,
@@ -342,7 +340,6 @@ private fun Step1ProfileAndTax(
     onTaxRateChanged: (String) -> Unit,
     onTaxModeChanged: (String) -> Unit,
     onTaxLabelChanged: (String) -> Unit,
-    onStoreNpwpChanged: (String) -> Unit,
     onCashRoundingUnitChanged: (Int) -> Unit,
     onCashRoundingRuleChanged: (String) -> Unit,
     onSaveTaxAndAdvance: () -> Unit,
@@ -418,13 +415,6 @@ private fun Step1ProfileAndTax(
                 )
             }
         }
-        OutlinedTextField(
-            value = uiState.storeNpwp,
-            onValueChange = onStoreNpwpChanged,
-            label = { Text("NPWP (opsional)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 
     Text("Pembulatan uang tunai", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TbText)

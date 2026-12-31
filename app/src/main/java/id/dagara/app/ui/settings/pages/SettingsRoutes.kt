@@ -132,13 +132,25 @@ internal fun TaxSettingsRoute(host: SettingsPageHost) {
 }
 
 @Composable
-internal fun CashierRulesRoute(host: SettingsPageHost) {
-    val viewModel = host.storeSettingsViewModel(StoreSettingsPage.CASHIER_RULES)
+internal fun CashierDiscountRoute(host: SettingsPageHost) {
+    val viewModel = host.storeSettingsViewModel(StoreSettingsPage.DISCOUNT)
     val state by viewModel.uiState.collectAsState()
     val colors = rememberDagaraColors()
-    host.Frame("Aturan kasir", colors, state.isSaved, viewModel::consumeSaved, state.hasChanges) {
+    host.Frame("Diskon kasir", colors, state.isSaved, viewModel::consumeSaved, state.hasChanges) {
         StoreSettingsBody(state, colors, viewModel::load) {
-            CashierRulesContent(state, colors, viewModel::edit, viewModel::save)
+            CashierDiscountContent(state, colors, viewModel::edit, viewModel::save)
+        }
+    }
+}
+
+@Composable
+internal fun CashRoundingRoute(host: SettingsPageHost) {
+    val viewModel = host.storeSettingsViewModel(StoreSettingsPage.ROUNDING)
+    val state by viewModel.uiState.collectAsState()
+    val colors = rememberDagaraColors()
+    host.Frame("Pembulatan tunai", colors, state.isSaved, viewModel::consumeSaved, state.hasChanges) {
+        StoreSettingsBody(state, colors, viewModel::load) {
+            CashRoundingContent(state, colors, viewModel::edit, viewModel::save)
         }
     }
 }

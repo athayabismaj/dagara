@@ -73,9 +73,7 @@ class SettingsPagesUiTest {
         receiptHeader = "TB Maju Jaya",
         receiptFooter = "Terima kasih",
         taxEnabled = true,
-        npwp = "01.234.567.8-901.000",
         cashRoundingUnit = 100,
-        approvalMinutes = "5",
     ).let { StoreSettingsUiState(isLoading = false, isLoaded = true, form = it, saved = it, businessName = "Maju Jaya", timezone = "Asia/Jakarta") }
 
     private val sidebar = ProdukSidebarModel(
@@ -253,8 +251,13 @@ class SettingsPagesUiTest {
         capture(name)
     }
 
-    private fun captureRules(name: String, colors: DagaraColorTokens) {
-        show("Aturan kasir", colors) { CashierRulesContent(storeState, colors, { _, _ -> }, {}) }
+    private fun captureDiscount(name: String, colors: DagaraColorTokens) {
+        show("Diskon kasir", colors) { CashierDiscountContent(storeState, colors, { _, _ -> }, {}) }
+        capture(name)
+    }
+
+    private fun captureRounding(name: String, colors: DagaraColorTokens) {
+        show("Pembulatan tunai", colors) { CashRoundingContent(storeState, colors, { _, _ -> }, {}) }
         capture(name)
     }
 
@@ -289,8 +292,10 @@ class SettingsPagesUiTest {
     @Test fun identitasHpGelap() = captureIdentity("identitas_hp_gelap", DarkDagaraColors)
     @Test fun pajakHpTerang() = captureTax("pajak_hp_terang", LightDagaraColors)
     @Test fun pajakHpGelap() = captureTax("pajak_hp_gelap", DarkDagaraColors)
-    @Test fun aturanHpTerang() = captureRules("aturan_hp_terang", LightDagaraColors)
-    @Test fun aturanHpGelap() = captureRules("aturan_hp_gelap", DarkDagaraColors)
+    @Test fun diskonHpTerang() = captureDiscount("diskon_hp_terang", LightDagaraColors)
+    @Test fun diskonHpGelap() = captureDiscount("diskon_hp_gelap", DarkDagaraColors)
+    @Test fun pembulatanHpTerang() = captureRounding("pembulatan_hp_terang", LightDagaraColors)
+    @Test fun pembulatanHpGelap() = captureRounding("pembulatan_hp_gelap", DarkDagaraColors)
     @Test fun strukHpTerang() = captureReceipt("struk_hp_terang", LightDagaraColors)
     @Test fun strukHpGelap() = captureReceipt("struk_hp_gelap", DarkDagaraColors)
     @Test fun pembayaranHpTerang() = capturePayment("pembayaran_hp_terang", LightDagaraColors)

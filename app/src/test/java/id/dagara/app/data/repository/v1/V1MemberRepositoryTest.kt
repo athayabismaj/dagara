@@ -330,7 +330,7 @@ class V1MemberRepositoryTest {
                     "cashRoundingUnit": 500,
                     "cashRoundingRule": "NEAREST",
                     "offlinePinValidDays": 7,
-                    "managerApprovalTtlMinutes": null,
+                    "managerApprovalTtlMinutes": 12,
                     "outlet": {"id": "out-1", "code": "OUT-1", "name": "Pusat"}
                   }
                 }
@@ -349,8 +349,6 @@ class V1MemberRepositoryTest {
                         taxLabel = " ",
                         cashRoundingUnit = 500,
                         cashRoundingRule = " down ",
-                        offlinePinValidDays = 7,
-                        managerApprovalTtlMinutes = null,
                     )
                 ) is RepositoryResult.Success
             )
@@ -360,7 +358,7 @@ class V1MemberRepositoryTest {
             assertEquals("INCLUDE", settingsBody["taxMode"]?.jsonPrimitive?.content)
             assertEquals("DOWN", settingsBody["cashRoundingRule"]?.jsonPrimitive?.content)
             assertEquals("PPN", settingsBody["taxLabel"]?.jsonPrimitive?.content)
-            assertEquals("5", settingsBody["managerApprovalTtlMinutes"]?.jsonPrimitive?.content)
+            assertEquals("12", settingsBody["managerApprovalTtlMinutes"]?.jsonPrimitive?.content)
         } finally {
             server.shutdown()
         }

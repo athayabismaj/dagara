@@ -27,7 +27,8 @@ class BackofficeNavigationFlowTest {
             AppRoute.AdminTaxSettings,
             AppRoute.AdminPaymentSettings,
             AppRoute.AdminDocumentSettings,
-            AppRoute.AdminCashierRules,
+            AppRoute.AdminCashierDiscount,
+            AppRoute.AdminCashRounding,
             AppRoute.AdminBusinessHours,
             AppRoute.AdminCashierDevices,
             AppRoute.Help,
@@ -96,7 +97,8 @@ class BackofficeNavigationFlowTest {
         assertEquals(AppRoute.AdminTaxSettings.route, AdminDestination.TaxSettings.adminRouteOrNull("owner"))
         assertEquals(AppRoute.AdminPaymentSettings.route, AdminDestination.PaymentSettings.adminRouteOrNull("owner"))
         assertEquals(AppRoute.AdminDocumentSettings.route, AdminDestination.DocumentSettings.adminRouteOrNull("owner"))
-        assertEquals(AppRoute.AdminCashierRules.route, AdminDestination.CashierRules.adminRouteOrNull("owner"))
+        assertEquals(AppRoute.AdminCashierDiscount.route, AdminDestination.CashierDiscount.adminRouteOrNull("owner"))
+        assertEquals(AppRoute.AdminCashRounding.route, AdminDestination.CashRounding.adminRouteOrNull("owner"))
         assertEquals(AppRoute.AdminCashierDevices.route, AdminDestination.CashierDevices.adminRouteOrNull("owner"))
         assertEquals(AppRoute.OwnerOnboarding.route, AdminDestination.SetupGuide.adminRouteOrNull("owner"))
         listOf("owner", "kasir").forEach { role ->
@@ -109,7 +111,8 @@ class BackofficeNavigationFlowTest {
             AdminDestination.PaymentSettings,
             AdminDestination.ReceiptSettings,
             AdminDestination.DocumentSettings,
-            AdminDestination.CashierRules,
+            AdminDestination.CashierDiscount,
+            AdminDestination.CashRounding,
             AdminDestination.BusinessHours,
             AdminDestination.CashierDevices,
             AdminDestination.SetupGuide,

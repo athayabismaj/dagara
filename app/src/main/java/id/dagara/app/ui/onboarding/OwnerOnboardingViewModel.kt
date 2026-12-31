@@ -79,7 +79,6 @@ data class OwnerOnboardingUiState(
     val taxRateInput: String = "11",
     val taxMode: String = "EXCLUDE",
     val taxLabel: String = "PPN",
-    val storeNpwp: String = "",
     val cashRoundingUnit: Int = 0,
     val cashRoundingRule: String = "NEAREST",
     // Step 2: Outlet & Struk
@@ -180,7 +179,6 @@ class OwnerOnboardingViewModel(
                     taxRateInput = settings?.taxRate?.stripTrailingZeros()?.toPlainString() ?: state.taxRateInput,
                     taxMode = settings?.taxMode ?: state.taxMode,
                     taxLabel = settings?.taxLabel ?: state.taxLabel,
-                    storeNpwp = settings?.storeNpwp.orEmpty(),
                     cashRoundingUnit = settings?.cashRoundingUnit ?: state.cashRoundingUnit,
                     cashRoundingRule = settings?.cashRoundingRule ?: state.cashRoundingRule,
                     storeNameInput = settings?.storeName ?: state.storeNameInput,
@@ -241,7 +239,6 @@ class OwnerOnboardingViewModel(
     fun onTaxRateChanged(value: String) = _uiState.update { it.copy(taxRateInput = value, error = null) }
     fun onTaxModeChanged(value: String) = _uiState.update { it.copy(taxMode = value, error = null) }
     fun onTaxLabelChanged(value: String) = _uiState.update { it.copy(taxLabel = value, error = null) }
-    fun onStoreNpwpChanged(value: String) = _uiState.update { it.copy(storeNpwp = value, error = null) }
     fun onCashRoundingUnitChanged(value: Int) = _uiState.update { it.copy(cashRoundingUnit = value, error = null) }
     fun onCashRoundingRuleChanged(value: String) = _uiState.update { it.copy(cashRoundingRule = value, error = null) }
 
@@ -291,7 +288,6 @@ class OwnerOnboardingViewModel(
             taxRate = parsedRate,
             taxMode = state.taxMode,
             taxLabel = state.taxLabel.trim().ifEmpty { "PPN" },
-            storeNpwp = state.optionalValue(state.storeNpwp),
             cashRoundingUnit = state.cashRoundingUnit,
             cashRoundingRule = state.cashRoundingRule,
         )

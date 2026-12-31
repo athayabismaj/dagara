@@ -224,14 +224,6 @@ internal fun ColumnScope.TaxSettingsContent(
         } else {
             errors[StoreSettingsField.TAX_RATE]?.let { SettingsError(it, colors) }
         }
-        ProfileFormField(
-            label = "NPWP toko (opsional)",
-            value = form.npwp,
-            onValueChange = { onEdit(StoreSettingsField.NPWP) { copy(npwp = it) } },
-            colors = colors,
-            errorMessage = errors[StoreSettingsField.NPWP],
-            fieldTestTag = "settings-npwp",
-        )
         SettingsSaveButton(
             isSaving = state.isSaving,
             enabled = state.hasChanges,
@@ -261,23 +253,41 @@ internal fun ColumnScope.TaxSettingsContent(
 }
 
 @Composable
-internal fun ColumnScope.CashierRulesContent(
+internal fun ColumnScope.CashierDiscountContent(
+    state: StoreSettingsUiState,
+    colors: DagaraColorTokens,
+    onEdit: EditStoreSettings,
+    onSave: () -> Unit,
+) {
+    SettingsHint("Diskon paling besar yang boleh diberikan kasir tanpa izinmu.", colors)
+    SettingsCard(colors = colors, modifier = Modifier.testTag("settings-section-discount")) {
+        ProfileFormField(
+            label = "Batas diskon kasir (%)",
+            value = state.form.cashierDiscountLimit,
+            onValueChange = { onEdit(StoreSettingsField.CASHIER_DISCOUNT) { copy(cashierDiscountLimit = it) } },
+            colors = colors,
+            helperText = "Isi 0 bila semua diskon harus dengan izinmu.",
+            errorMessage = state.fieldErrors[StoreSettingsField.CASHIER_DISCOUNT],
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            fieldTestTag = "settings-discount-limit",
+            modifier = Modifier.fillMaxWidth(),
+        )
+        SettingsSaveButton(state.isSaving, state.hasChanges, onSave, colors, "settings-discount-save")
+    }
+}
+
+@Composable
+internal fun ColumnScope.CashRoundingContent(
     state: StoreSettingsUiState,
     colors: DagaraColorTokens,
     onEdit: EditStoreSettings,
     onSave: () -> Unit,
 ) {
     val form = state.form
-    val errors = state.fieldErrors
-
-    SettingsCard(
-        title = "Pembulatan tunai",
-        description = "Membulatkan total saat pelanggan membayar tunai.",
-        colors = colors,
-        modifier = Modifier.testTag("settings-section-cashier-rules"),
-    ) {
+    SettingsHint("Total dibulatkan saat pelanggan membayar tunai, supaya mudah memberi kembalian.", colors)
+    SettingsCard(colors = colors, modifier = Modifier.testTag("settings-section-rounding")) {
         SettingsChoices(
-            options = listOf(0 to "Tanpa pembulatan", 100 to "Rp100", 500 to "Rp500", 1000 to "Rp1.000"),
+            options = listOf(0 to "Tidak dibulatkan", 100 to "Ke Rp 100", 500 to "Ke Rp 500", 1000 to "Ke Rp 1.000"),
             selected = form.cashRoundingUnit,
             onSelect = { onEdit(null) { copy(cashRoundingUnit = it) } },
             colors = colors,
@@ -293,60 +303,6 @@ internal fun ColumnScope.CashierRulesContent(
                 colors = colors,
             )
         }
+        SettingsSaveButton(state.isSaving, state.hasChanges, onSave, colors, "settings-rounding-save")
     }
-
-    SettingsCard(title = "Diskon dan persetujuan", colors = colors) {
-        NumberField(
-            label = "Batas diskon kasir (%)",
-            value = form.cashierDiscountLimit,
-            helper = "Diskon di atas batas ini perlu persetujuan pemilik. Isi 0 bila semua diskon perlu persetujuan.",
-            error = errors[StoreSettingsField.CASHIER_DISCOUNT],
-            testTag = "settings-discount-limit",
-            colors = colors,
-            keyboardType = KeyboardType.Decimal,
-        ) { onEdit(StoreSettingsField.CASHIER_DISCOUNT) { copy(cashierDiscountLimit = it) } }
-        NumberField(
-            label = "Batas waktu persetujuan (menit)",
-            value = form.approvalMinutes,
-            helper = "Setelah lewat, kasir harus meminta persetujuan lagi. 1 sampai 15 menit.",
-            error = errors[StoreSettingsField.APPROVAL_MINUTES],
-            testTag = "settings-manager-approval-ttl",
-            colors = colors,
-        ) { onEdit(StoreSettingsField.APPROVAL_MINUTES) { copy(approvalMinutes = it.filter(Char::isDigit)) } }
-    }
-
-    SettingsCard(title = "Masuk tanpa internet", colors = colors) {
-        NumberField(
-            label = "Masa berlaku PIN offline (hari)",
-            value = form.offlinePinDays,
-            helper = "Setelah lewat, HP kasir harus tersambung internet dulu untuk membuka kunci. 1 sampai 30 hari.",
-            error = errors[StoreSettingsField.OFFLINE_PIN_DAYS],
-            testTag = "settings-offline-pin-valid-days",
-            colors = colors,
-        ) { onEdit(StoreSettingsField.OFFLINE_PIN_DAYS) { copy(offlinePinDays = it.filter(Char::isDigit)) } }
-    }
-
-    SettingsSaveButton(state.isSaving, state.hasChanges, onSave, colors, "settings-rules-save")
 }
-
-@Composable
-private fun NumberField(
-    label: String,
-    value: String,
-    helper: String,
-    error: String?,
-    testTag: String,
-    colors: DagaraColorTokens,
-    keyboardType: KeyboardType = KeyboardType.Number,
-    onValueChange: (String) -> Unit,
-) = ProfileFormField(
-    label = label,
-    value = value,
-    onValueChange = onValueChange,
-    colors = colors,
-    helperText = helper,
-    errorMessage = error,
-    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-    fieldTestTag = testTag,
-    modifier = Modifier.fillMaxWidth(),
-)

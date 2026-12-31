@@ -25,7 +25,8 @@ internal enum class OwnerSettingsItemId(val destination: AdminDestination?) {
     PAYMENT(AdminDestination.PaymentSettings),
     RECEIPT_APPEARANCE(AdminDestination.ReceiptSettings),
     DOCUMENTS(AdminDestination.DocumentSettings),
-    CASHIER_RULES(AdminDestination.CashierRules),
+    CASHIER_DISCOUNT(AdminDestination.CashierDiscount),
+    CASH_ROUNDING(AdminDestination.CashRounding),
     BUSINESS_HOURS(AdminDestination.BusinessHours),
     USERS_ACCESS(AdminDestination.UserManagement),
     CASHIER_DEVICES(AdminDestination.CashierDevices),
@@ -80,7 +81,7 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
                 OwnerSettingsItemId.STORE_IDENTITY, "Identitas toko", "Nama, alamat, dan nomor telepon", OwnerIcons.Storefront,
             ),
             AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
-                OwnerSettingsItemId.TAX, "Pajak", "Tarif, cara hitung, dan NPWP", Icons.Outlined.Percent,
+                OwnerSettingsItemId.TAX, "Pajak", "Tarif dan cara hitung", Icons.Outlined.Percent,
             ),
             AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
                 OwnerSettingsItemId.PAYMENT, "Pembayaran", "QRIS dan rekening transfer", Icons.Outlined.AccountBalance,
@@ -92,7 +93,10 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
                 OwnerSettingsItemId.DOCUMENTS, "Faktur & surat jalan", "Ketentuan, armada, dan pesan sopir", OwnerIcons.DocumentReport,
             ),
             AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
-                OwnerSettingsItemId.CASHIER_RULES, "Aturan kasir", "Pembulatan, batas diskon, dan persetujuan", Icons.AutoMirrored.Outlined.Rule,
+                OwnerSettingsItemId.CASHIER_DISCOUNT, "Diskon kasir", "Batas diskon tanpa izinmu", Icons.AutoMirrored.Outlined.Rule,
+            ),
+            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
+                OwnerSettingsItemId.CASH_ROUNDING, "Pembulatan tunai", "Supaya mudah memberi kembalian", Icons.AutoMirrored.Outlined.Rule,
             ),
             AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
                 OwnerSettingsItemId.BUSINESS_HOURS, "Jam buka toko", "Kapan kasir bisa buka shift", Icons.Outlined.Schedule,

@@ -19,7 +19,8 @@ class OwnerSettingsMenuTest {
         assertEquals(
             linkedMapOf(
                 "Toko" to listOf(
-                    "Identitas toko", "Pajak", "Pembayaran", "Tampilan struk", "Faktur & surat jalan", "Aturan kasir", "Jam buka toko",
+                    "Identitas toko", "Pajak", "Pembayaran", "Tampilan struk", "Faktur & surat jalan", "Diskon kasir",
+                    "Pembulatan tunai", "Jam buka toko",
                 ),
                 "Karyawan & perangkat" to listOf("Pengguna & akses", "Perangkat kasir", "Perangkat & printer", "Riwayat aktivitas"),
                 "Data" to listOf("Pengiriman data", "Perlu ditinjau", "Impor data", "Ekspor data"),

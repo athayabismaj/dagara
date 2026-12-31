@@ -324,7 +324,8 @@ internal object AppRouteAccessPolicy {
                 value == AppRoute.AdminTaxSettings.route ||
                 value == AppRoute.AdminPaymentSettings.route ||
                 value == AppRoute.AdminDocumentSettings.route ||
-                value == AppRoute.AdminCashierRules.route ||
+                value == AppRoute.AdminCashierDiscount.route ||
+                value == AppRoute.AdminCashRounding.route ||
                 value == AppRoute.AdminBusinessHours.route ||
                 value == AppRoute.OwnerOnboarding.route -> AppCapability.STORE_SETTINGS
             value == AppRoute.AdminCashierDevices.route -> AppCapability.MANAGE_CASHIER_DEVICES

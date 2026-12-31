@@ -610,7 +610,8 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.TaxSettings -> AppRoute.AdminTaxSettings.route
         AdminDestination.PaymentSettings -> AppRoute.AdminPaymentSettings.route
         AdminDestination.DocumentSettings -> AppRoute.AdminDocumentSettings.route
-        AdminDestination.CashierRules -> AppRoute.AdminCashierRules.route
+        AdminDestination.CashierDiscount -> AppRoute.AdminCashierDiscount.route
+        AdminDestination.CashRounding -> AppRoute.AdminCashRounding.route
         AdminDestination.BusinessHours -> AppRoute.AdminBusinessHours.route
         AdminDestination.CashierDevices -> AppRoute.AdminCashierDevices.route
         AdminDestination.SetupGuide -> AppRoute.OwnerOnboarding.route

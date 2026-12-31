@@ -231,7 +231,8 @@ class AppRouteAccessPolicyTest {
             AppRoute.AdminTaxSettings,
             AppRoute.AdminPaymentSettings,
             AppRoute.AdminDocumentSettings,
-            AppRoute.AdminCashierRules,
+            AppRoute.AdminCashierDiscount,
+            AppRoute.AdminCashRounding,
             AppRoute.AdminBusinessHours,
             AppRoute.AdminCashierDevices,
         )
