@@ -2,6 +2,7 @@ package id.dagara.app.ui.settings.pages
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import id.dagara.app.ui.settings.StoreSettingsPage
 import id.dagara.app.ui.settings.StoreSettingsViewModel
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.rememberDagaraColors
+import kotlinx.coroutines.delay
 
 /** Yang dibutuhkan setiap halaman pengaturan dari navigasi. */
 internal class SettingsPageHost(
@@ -146,9 +148,19 @@ internal fun BusinessHoursRoute(host: SettingsPageHost) {
     val container = host.container
     val viewModel: BusinessHoursViewModel = viewModel(
         factory = remember(container) {
-            BusinessHoursViewModel.factory(container::ownerOutletId, container.businessHoursRepository)
+            BusinessHoursViewModel.factory(
+                outletId = container::ownerOutletId,
+                repository = container.businessHoursRepository,
+                clockMillis = container.trustedOfflineClock::nowMillis,
+            )
         },
     )
+    LaunchedEffect(viewModel) {
+        while (true) {
+            viewModel.refreshClock()
+            delay(PERMIT_CLOCK_REFRESH_MILLIS)
+        }
+    }
     val state by viewModel.uiState.collectAsState()
     val colors = rememberDagaraColors()
     host.Frame("Jam buka toko", colors, state.isSaved, viewModel::consumeSaved, state.hasChanges) { isTablet ->
@@ -156,12 +168,17 @@ internal fun BusinessHoursRoute(host: SettingsPageHost) {
             state.isLoaded -> {
                 BusinessHoursContent(state, isTablet, colors, viewModel::edit, viewModel::save)
                 SettingsError(state.error, colors)
+                if (state.permit.isAvailable) {
+                    ShiftPermitCard(state.permit, colors, viewModel::choosePermit, viewModel::grantPermit, viewModel::revokePermit)
+                }
             }
             state.isLoading -> SettingsLoading(colors)
             else -> SettingsLoadFailed(state.loadError.orEmpty(), viewModel::load, colors)
         }
     }
 }
+
+private const val PERMIT_CLOCK_REFRESH_MILLIS = 15_000L
 
 /** Akun pemilik bisa tidak terikat ke satu toko; tokonya lalu dibaca dari pengaturan di server. */
 private suspend fun AppContainer.ownerOutletId(): String? {
