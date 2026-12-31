@@ -213,6 +213,12 @@ fun AppContainer.activeShiftFinder(user: SessionUser) = ActiveShiftFinder(
 /** Tanggal hari ini di zona waktu usaha. */
 fun AppContainer.businessToday(): java.time.LocalDate = java.time.LocalDate.now(businessZone())
 
+/** Toko akun yang sedang masuk; `null` bila HP belum pernah menerima pengaturan toko. */
+suspend fun AppContainer.currentOutletId(): String? {
+    val user = sessionManager.readSessionUser() ?: return null
+    return user.outletId ?: localAppSettingsDataSource.getReceiptIdentityExtras(user.tenantId).outletId
+}
+
 fun AppContainer.cashierShiftReader(user: SessionUser) =
     CashierShiftReader(activeShiftFinder(user), localCashSessionService, cashierId = user.userId ?: user.name)
 

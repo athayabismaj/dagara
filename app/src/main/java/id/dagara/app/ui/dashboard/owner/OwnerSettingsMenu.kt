@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Percent
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.automirrored.outlined.Rule
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -25,6 +26,7 @@ internal enum class OwnerSettingsItemId(val destination: AdminDestination?) {
     RECEIPT_APPEARANCE(AdminDestination.ReceiptSettings),
     DOCUMENTS(AdminDestination.DocumentSettings),
     CASHIER_RULES(AdminDestination.CashierRules),
+    BUSINESS_HOURS(AdminDestination.BusinessHours),
     USERS_ACCESS(AdminDestination.UserManagement),
     CASHIER_DEVICES(AdminDestination.CashierDevices),
     DEVICES_PRINTER(AdminDestination.DeviceSettings),
@@ -91,6 +93,9 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
             ),
             AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
                 OwnerSettingsItemId.CASHIER_RULES, "Aturan kasir", "Pembulatan, batas diskon, dan persetujuan", Icons.AutoMirrored.Outlined.Rule,
+            ),
+            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
+                OwnerSettingsItemId.BUSINESS_HOURS, "Jam buka toko", "Kapan kasir bisa buka shift", Icons.Outlined.Schedule,
             ),
         ),
         section(

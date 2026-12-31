@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.di.AppContainer
+import id.dagara.app.data.di.currentOutletId
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
@@ -16,6 +17,7 @@ import id.dagara.app.ui.auth.resolveOwnerBiometricMode
 import id.dagara.app.ui.kasir.pengaturan.KasirSettingsUser
 import id.dagara.app.ui.produk.shared.ProdukSidebarHost
 import id.dagara.app.ui.settings.BankAccountsViewModel
+import id.dagara.app.ui.settings.BusinessHoursViewModel
 import id.dagara.app.ui.settings.CashierDeviceViewModel
 import id.dagara.app.ui.settings.DeviceSettingsViewModel
 import id.dagara.app.ui.settings.DocumentSettingsCard
@@ -137,6 +139,35 @@ internal fun CashierRulesRoute(host: SettingsPageHost) {
             CashierRulesContent(state, colors, viewModel::edit, viewModel::save)
         }
     }
+}
+
+@Composable
+internal fun BusinessHoursRoute(host: SettingsPageHost) {
+    val container = host.container
+    val viewModel: BusinessHoursViewModel = viewModel(
+        factory = remember(container) {
+            BusinessHoursViewModel.factory(container::ownerOutletId, container.businessHoursRepository)
+        },
+    )
+    val state by viewModel.uiState.collectAsState()
+    val colors = rememberDagaraColors()
+    host.Frame("Jam buka toko", colors, state.isSaved, viewModel::consumeSaved, state.hasChanges) { isTablet ->
+        when {
+            state.isLoaded -> {
+                BusinessHoursContent(state, isTablet, colors, viewModel::edit, viewModel::save)
+                SettingsError(state.error, colors)
+            }
+            state.isLoading -> SettingsLoading(colors)
+            else -> SettingsLoadFailed(state.loadError.orEmpty(), viewModel::load, colors)
+        }
+    }
+}
+
+/** Akun pemilik bisa tidak terikat ke satu toko; tokonya lalu dibaca dari pengaturan di server. */
+private suspend fun AppContainer.ownerOutletId(): String? {
+    currentOutletId()?.let { return it }
+    storeSettingsRepository.getStoreSettings()
+    return currentOutletId()
 }
 
 @Composable

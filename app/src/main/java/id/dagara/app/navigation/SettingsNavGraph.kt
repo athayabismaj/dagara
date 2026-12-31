@@ -16,6 +16,7 @@ import id.dagara.app.ui.help.AboutRoute
 import id.dagara.app.ui.help.HelpRoute
 import id.dagara.app.ui.security.ActiveSessionsRoute
 import id.dagara.app.ui.settings.pages.CashierDevicesRoute
+import id.dagara.app.ui.settings.pages.BusinessHoursRoute
 import id.dagara.app.ui.settings.pages.CashierRulesRoute
 import id.dagara.app.ui.settings.pages.DeviceSettingsRoute
 import id.dagara.app.ui.settings.pages.DocumentSettingsRoute
@@ -75,6 +76,7 @@ internal fun NavGraphBuilder.settingsGraph(
     page(AppRoute.AdminReceiptSettings) { ReceiptSettingsRoute(it) }
     page(AppRoute.AdminDocumentSettings) { DocumentSettingsRoute(it) }
     page(AppRoute.AdminCashierRules) { CashierRulesRoute(it) }
+    page(AppRoute.AdminBusinessHours) { BusinessHoursRoute(it) }
     page(AppRoute.AdminCashierDevices) { CashierDevicesRoute(it) }
     page(AppRoute.AdminDeviceSettings) { DeviceSettingsRoute(it) }
     page(AppRoute.CashierSettings) { DeviceSettingsRoute(it) }
