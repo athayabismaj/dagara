@@ -23,7 +23,7 @@ class OwnerSettingsMenuTest {
                     "Pembulatan tunai", "Jam buka toko",
                 ),
                 "Karyawan & perangkat" to listOf("Pengguna & akses", "Perangkat kasir", "Printer & pemindai", "Riwayat aktivitas"),
-                "Data" to listOf("Pengiriman data", "Perlu ditinjau", "Impor data", "Ekspor data"),
+                "Data" to listOf("Pengiriman data", "Impor & ekspor data"),
                 "Akun" to listOf("Profil", "Kunci aplikasi", "Sesi login aktif"),
                 "Bantuan" to listOf("Bantuan & dukungan", "Panduan memulai", "Tentang Dagara"),
                 "Tindakan berbahaya" to listOf("Keluar semua perangkat"),

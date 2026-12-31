@@ -4,7 +4,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Percent
@@ -34,9 +33,7 @@ internal enum class OwnerSettingsItemId(val destination: AdminDestination?) {
     APP_LOCK(AdminDestination.AppLock),
     ACTIVITY_HISTORY(AdminDestination.OperationalAudit),
     SYNC(AdminDestination.SyncCenter),
-    SYNC_REVIEWS(AdminDestination.SyncReviews),
-    DATA_IMPORT(AdminDestination.ImportData),
-    DATA_EXPORT(AdminDestination.ExportData),
+    DATA_TRANSFER(AdminDestination.DataTransfer),
     PROFILE(AdminDestination.Profile),
     ACTIVE_SESSIONS(AdminDestination.ActiveSessions),
     HELP(AdminDestination.Help),
@@ -130,22 +127,19 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
                 title = "Pengiriman data",
                 subtitle = "Data HP ini yang belum terkirim",
                 icon = OwnerIcons.SyncArrows,
-                badgeText = if (state.isSynced) "Terkirim" else "Menunggu",
-                badgeTone = if (state.isSynced) OwnerSettingsBadgeTone.SUCCESS else OwnerSettingsBadgeTone.WARNING,
+                badgeText = when {
+                    state.pendingSyncReviewCount > 0 -> "${state.pendingSyncReviewCount} perlu ditinjau"
+                    state.isSynced -> "Terkirim"
+                    else -> "Menunggu"
+                },
+                badgeTone = if (state.isSynced && state.pendingSyncReviewCount == 0) {
+                    OwnerSettingsBadgeTone.SUCCESS
+                } else {
+                    OwnerSettingsBadgeTone.WARNING
+                },
             ),
-            AppCapability.SYNC to OwnerSettingsRowModel(
-                id = OwnerSettingsItemId.SYNC_REVIEWS,
-                title = "Perlu ditinjau",
-                subtitle = "Data kasir yang butuh keputusanmu",
-                icon = Icons.Outlined.Inbox,
-                badgeText = state.pendingSyncReviewCount.takeIf { it > 0 }?.toString(),
-                badgeTone = if (state.pendingSyncReviewCount > 0) OwnerSettingsBadgeTone.WARNING else OwnerSettingsBadgeTone.NONE,
-            ),
-            AppCapability.MANAGE_INVENTORY to OwnerSettingsRowModel(
-                OwnerSettingsItemId.DATA_IMPORT, "Impor data", "Produk, pelanggan, supplier, dan saldo awal", OwnerIcons.Plus,
-            ),
-            AppCapability.FINANCIAL_ANALYTICS to OwnerSettingsRowModel(
-                OwnerSettingsItemId.DATA_EXPORT, "Ekspor data", "Unduh laporan dalam format CSV", OwnerIcons.Download,
+            AppCapability.DATA_TRANSFER to OwnerSettingsRowModel(
+                OwnerSettingsItemId.DATA_TRANSFER, "Impor & ekspor data", "Dari dan ke Excel", OwnerIcons.Download,
             ),
         ),
         section(

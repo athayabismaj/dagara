@@ -107,6 +107,8 @@ internal enum class AppCapability(val serverCapabilities: Set<String>) {
     CASHIER_SHIFT(setOf(ServerCapability.CASH_SESSION)),
     REPORTS(setOf(ServerCapability.ANALYTICS_VIEW)),
     FINANCIAL_ANALYTICS(setOf(ServerCapability.ANALYTICS_VIEW)),
+    /** Halaman pilihan Impor dan Ekspor; tiap pilihannya tetap dijaga izinnya sendiri. */
+    DATA_TRANSFER(setOf(ServerCapability.INVENTORY_MANAGE, ServerCapability.ANALYTICS_VIEW)),
     AUDIT(setOf(ServerCapability.AUDIT_LOG_VIEW)),
     USER_MANAGEMENT(setOf(ServerCapability.MEMBERS_MANAGE)),
     STORE_SETTINGS(setOf(ServerCapability.STORE_SETTINGS_MANAGE)),
@@ -312,6 +314,7 @@ internal object AppRouteAccessPolicy {
             value == AppRoute.Reports.route ||
                 value == AppRoute.DataExport.route -> AppCapability.FINANCIAL_ANALYTICS
             value == AppRoute.DataImport.route -> AppCapability.MANAGE_INVENTORY
+            value == AppRoute.AdminDataTransfer.route -> AppCapability.DATA_TRANSFER
             value == AppRoute.OperationalAudit.route ||
                 value.startsWith("${AppRoute.OperationalAudit.route}?") -> AppCapability.AUDIT
             value == AppRoute.SyncCenter.route || value == AppRoute.OwnerSyncReviews.route -> AppCapability.SYNC

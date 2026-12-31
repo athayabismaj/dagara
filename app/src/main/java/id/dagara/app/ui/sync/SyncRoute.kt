@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.ui.cashier.sync.CashierSyncViewModel
 import id.dagara.app.ui.cashier.sync.WorkManagerCashierSyncRunner
 import id.dagara.app.ui.cashier.sync.syncItemShareText
@@ -58,6 +59,10 @@ internal fun SyncRoute(
         }
     }
 
+    val reviews = container.ownerSyncReviewRepository
+    val reviewCount by reviews.pendingCountFlow.collectAsStateWithLifecycle()
+    if (onOpenReviews != null) LaunchedEffect(reviews) { runSuspendCatching { reviews.getPendingCount() } }
+
     host.Frame("Pengiriman data", colors) {
         SyncPageContent(
             state = state,
@@ -67,6 +72,7 @@ internal fun SyncRoute(
             onShare = { item -> context.shareText(item.title, syncItemShareText(item)) },
             onShareRawPayload = { item, payload -> context.shareText(item.title, payload) },
             onOpenReviews = onOpenReviews,
+            reviewCount = reviewCount,
         )
     }
 }

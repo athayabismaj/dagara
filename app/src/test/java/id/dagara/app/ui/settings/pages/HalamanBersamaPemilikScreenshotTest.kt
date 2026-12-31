@@ -77,8 +77,11 @@ internal class HalamanBersamaPemilikScreenshotTest(private val ukuran: String, p
 
     @Test
     fun sinkronisasi() = capture("sinkronisasi", "Pengiriman data") {
-        SyncPageContent(previewSyncState, colors, {}, {}, {}, { _, _ -> }, {})
+        SyncPageContent(previewSyncState, colors, {}, {}, {}, { _, _ -> }, {}, reviewCount = 2)
     }
+
+    @Test
+    fun imporEkspor() = capture("impor_ekspor", "Impor & ekspor data") { DataTransferContent({}, {}, colors) }
 
     @Test
     fun bantuan() = capture("bantuan", "Bantuan & dukungan") {

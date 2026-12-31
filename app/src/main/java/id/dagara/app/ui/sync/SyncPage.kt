@@ -54,7 +54,10 @@ internal fun ColumnScope.SyncPageContent(
     onCheckConnection: () -> Unit,
     onShare: (CashierSyncItemUi) -> Unit,
     onShareRawPayload: (CashierSyncItemUi, String) -> Unit,
+    /** `null` = akun ini tidak memutuskan data yang perlu ditinjau. */
     onOpenReviews: (() -> Unit)?,
+    /** `null` = belum diketahui, misalnya saat offline. */
+    reviewCount: Int? = null,
 ) {
     if (state.isInitialLoading) {
         SettingsLoading(colors)
@@ -64,7 +67,10 @@ internal fun ColumnScope.SyncPageContent(
     state.clockWarning?.let { SettingsWarning(it.message, colors, Modifier.testTag("sync-clock-warning")) }
 
     SyncStatusCard(state, colors, onSendNow, onCheckConnection)
-    if (onOpenReviews != null) OtherUsersUncertainCard(state.otherUsersUncertain, colors)
+    if (onOpenReviews != null) {
+        ReviewCard(reviewCount, onOpenReviews, colors)
+        OtherUsersUncertainCard(state.otherUsersUncertain, colors)
+    }
 
     if (state.items.isEmpty()) {
         SettingsHint(
@@ -75,15 +81,6 @@ internal fun ColumnScope.SyncPageContent(
         return
     }
     SettingsCard(title = "Data di HP ini", colors = colors) {
-        if (onOpenReviews != null && state.items.any { it.needsOwnerDecision() }) {
-            SettingsOutlineButton(
-                text = "Buka Perlu ditinjau",
-                onClick = onOpenReviews,
-                colors = colors,
-                modifier = Modifier.fillMaxWidth().testTag("sync-open-reviews"),
-                contentColor = colors.tautan,
-            )
-        }
         state.items.forEachIndexed { index, item ->
             if (index > 0) HorizontalDivider(color = colors.garis)
             SyncItemRow(item, colors, isOwner = onOpenReviews != null, onShare, onShareRawPayload)
@@ -152,6 +149,24 @@ private fun SyncStatusCard(
                 colors,
             )
         }
+    }
+}
+
+/** Data dari semua HP kasir yang menunggu keputusan pemilik; daftarnya di halaman Perlu ditinjau. */
+@Composable
+private fun ReviewCard(count: Int?, onOpen: () -> Unit, colors: DagaraColorTokens) {
+    SettingsCard(
+        title = "Perlu ditinjau",
+        description = "Data dari kasir yang butuh keputusanmu.",
+        colors = colors,
+        modifier = Modifier.testTag("sync-reviews"),
+    ) {
+        when {
+            count == null -> Unit
+            count > 0 -> SettingsWarning("$count data menunggu keputusanmu.", colors)
+            else -> SettingsHint("Tidak ada yang menunggu.", colors)
+        }
+        SettingsOutlineButton("Buka Perlu ditinjau", onOpen, colors, Modifier.fillMaxWidth().testTag("sync-open-reviews"))
     }
 }
 
@@ -259,8 +274,6 @@ internal fun CashierSyncItemUi.statusLabel(): String = when (status) {
 
 private fun CashierSyncItemStatus.isUnsent(): Boolean =
     this != CashierSyncItemStatus.SYNCED && this != CashierSyncItemStatus.NOT_RECORDED
-
-private fun CashierSyncItemUi.needsOwnerDecision(): Boolean = status == CashierSyncItemStatus.WAITING_OWNER || isConflict
 
 private fun CashierSyncItemUi.isShareable(): Boolean = queueId != null &&
     (status == CashierSyncItemStatus.FAILED || status == CashierSyncItemStatus.WAITING_OWNER ||

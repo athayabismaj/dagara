@@ -23,6 +23,7 @@ class BackofficeNavigationFlowTest {
             AppRoute.AdminSettings,
             AppRoute.AdminStoreSettings,
             AppRoute.AdminDeviceSettings,
+            AppRoute.AdminDataTransfer,
             AppRoute.AppLock,
             AppRoute.AdminReceiptSettings,
             AppRoute.AdminTaxSettings,
