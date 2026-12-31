@@ -424,3 +424,13 @@ Ditunda ke fase terpisah karena menyangkut kas, versi stok, dan hasil pembayaran
   mendaftarkan HP yang sedang dipegang. Usul: isian nomor perangkat di halaman HP kasir.
 - [RENDAH] Setiap kali menu Pengaturan pemilik dibuka, nilainya diminta lewat sampai delapan permintaan kecil. Bila terasa berat, minta satu
   ringkasan dari server.
+
+## Pengaturan tiga kelompok (`feat/pengaturan-tiga-kelompok`)
+
+- [SEDANG] Baris "Pembaruan aplikasi" dengan tombol Cek di Bantuan & info belum ditampilkan karena pemeriksaannya belum berfungsi.
+  `AppConfigChecker` hanya memblokir versi di bawah `minSupportedVersion` dan tidak membandingkan `latestVersion`. Di server,
+  `APP_LATEST_VERSION_DAGARA` kosong secara bawaan, dan belum ada alamat untuk mengunduh versi baru. Yang diperlukan: server mengisi versi
+  terbaru setiap rilis, tempat mengunduhnya (Play Store), lalu perbandingan versi di aplikasi.
+- [RENDAH] "Perlu ditinjau" di halaman Sinkronisasi hanya tampil bila ada yang menunggu, jadi keputusan yang sudah lewat tidak bisa dibuka saat
+  tidak ada yang menunggu.
+- [RENDAH] Isi halaman Karyawan masih menyebut "pengguna" ("Tambah pengguna", "Cari pengguna").

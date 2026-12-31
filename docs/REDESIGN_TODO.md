@@ -218,6 +218,7 @@ tampilan struk, perangkat & printer, profil), pengguna & akses (`ui/users/`, `Ow
   Selesai di `feat/rapikan-pengaturan`: susunan akhir Toko · Karyawan & perangkat · Data · Akun · Bantuan · Tindakan berbahaya.
   Disusun ulang di `feat/pengaturan-ringkas`: Toko · Penjualan · Struk & printer · Karyawan · Akun & keamanan · Data & bantuan, dengan
   nilai sekarang di tiap baris. Menu kasir menjadi satu daftar tanpa kelompok.
+  Sejak `feat/pengaturan-tiga-kelompok` kedua menu memakai Operasional · Akun · Aplikasi, dengan Keluar di baris terakhir.
 - [x] P1 · A4-b — Empat pintu urusan sinkron (Sinkronisasi, Perlu ditinjau, Sinkron Data kasir, aksi toast).
   Path: `ui/sync/SyncCenterScreen.kt` (1.720), `ui/dashboard/owner/OwnerSyncReviewScreen.kt`,
   `ui/cashier/sync/CashierSyncScreen.kt`.

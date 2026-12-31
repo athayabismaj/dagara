@@ -29,7 +29,7 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Kata sandi | Password, Sandi | "Lupa kata sandi?" |
 | PIN | Pin, PIN manager | "Lupa PIN?", "Atur ulang PIN". |
 | Profil | Akun saya, Profil saya | |
-| Pengguna & akses | Manajemen user, User | Nama menu pengelolaan kasir. |
+| Karyawan | Pengguna & akses, Manajemen user, User | Nama menu dan judul halaman pengelolaan kasir. |
 | HP yang sedang dipakai masuk | Device session, Sesi perangkat, Sesi login aktif | Daftar di detail pengguna; tombolnya "Keluarkan". |
 | Keluar | Logout, Log out, Sign out | |
 | Setelah diganti, HP lain harus masuk lagi. | Logout all, Keluar semua perangkat | Kalimat di Ubah kata sandi dan Lupa sandi. Ganti kata sandi adalah cara mengeluarkan HP lain. |
@@ -157,7 +157,7 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 
 | Pakai | Jangan pakai | Catatan |
 |---|---|---|
-| Pengiriman data | Sinkronisasi, Sync, Sinkron Data, Status data, Antrean Sync | Nama halaman dan menu untuk kedua peran. |
+| Sinkronisasi | Pengiriman data, Sync, Sinkron Data, Status data, Antrean Sync | Nama halaman dan menu untuk kedua peran; tombolnya "Sinkronkan sekarang". Kalimat penjelasnya tetap memakai "terkirim" dan "belum terkirim". |
 | Belum terkirim (n) / Terkirim | Pending sync, Menunggu sync, Tersinkron | Status data di perangkat. |
 | Perlu ditinjau | Konflik, Sync review | Data yang ditolak server dan butuh keputusan pemilik. |
 | Offline / Online | Terputus dari cloud, Tersambung cloud server | Kata serapan yang dipahami toko. |
@@ -178,5 +178,6 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Riwayat aktivitas | Audit log, Log operasional | |
 | Impor & ekspor data | Export, Import | Nama menu; dua halamannya "Impor data" dan "Ekspor data". |
 | Notifikasi | Alert, Pemberitahuan | Untuk kasir hanya berisi barang yang stoknya habis atau menipis. |
-| Bantuan | Help, Support, Bantuan & dukungan, Tentang Dagara | Satu halaman untuk kedua peran: hubungi kami, versi, dan nomor perangkat. Untuk pemilik juga Panduan memulai dan "HP hilang?". |
+| Bantuan & info | Bantuan, Help, Support, Bantuan & dukungan, Tentang Dagara | Satu daftar untuk kedua peran: versi, HP ini, kode usaha, nomor kasir, hubungi kami, dan info untuk bantuan. Untuk pemilik juga Panduan memulai dan "HP hilang?". |
+| Nomor kasir | Kode terminal | Sebutan kode perangkat (01–99) di Bantuan & info. |
 | Panduan memulai | Onboarding, Setup wizard | |

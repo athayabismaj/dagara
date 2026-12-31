@@ -33,7 +33,7 @@ diputuskan dari status HTTP, `error.code`, dan `details.retryable`, tidak pernah
 | 500 atau jawaban tidak terbaca pada satu data | Data itu ditunda, data lain tetap dikirim. Jeda 30 detik, makin panjang sampai 6 jam |
 | Tiga data yang sebelumnya sehat gagal 500 dalam satu putaran | Dianggap gangguan server, putaran berhenti |
 | 409 karena data yang ditunggu belum ada | Ditunda 30 detik sampai 1 jam, dipercepat begitu induknya tersinkron |
-| "Kirim sekarang" (termasuk data yang gagal) | Melewati jeda, kecuali server meminta menunggu (429, 503) |
+| "Sinkronkan sekarang" (termasuk data yang gagal) | Melewati jeda, kecuali server meminta menunggu (429, 503) |
 
 Yang saling bergantung tetap berurutan (`SyncDependencyGate`):
 
@@ -115,7 +115,7 @@ masuk "Perlu ditinjau" dan pemilik memutuskan "Terima" atau "Jangan catat".
 
 Data yang terlanjur gagal di versi lama (400/404/409/422) dikirim ulang otomatis satu kali dengan isi dan identitas yang
 sama (`RejectedContentResend`). Kesempatan itu baru habis setelah server menjawab dengan penolakan lagi; koneksi putus
-atau gangguan server tidak menghabiskannya. Setelah itu kasir masih bisa memakai "Kirim sekarang".
+atau gangguan server tidak menghabiskannya. Setelah itu kasir masih bisa memakai "Sinkronkan sekarang".
 
 Yang tetap tidak bisa diterima dijawab `422 SYNC_REVIEW_NOT_ACCEPTABLE` beserta sebabnya di `details.problems`.
 
@@ -141,7 +141,7 @@ Kiriman langsung yang jawabannya hilang (penjualan, kas, bayar dan batal bayar p
 barang masuk dan pembatalannya, sesuaikan stok, simpan produk) disimpan di `pending_submissions` tanpa batas waktu. Hanya
 jawaban server lewat "Periksa lagi" yang menghapusnya. Umurnya dihitung dari kiriman pertama.
 
-- Halaman Pengiriman data menulis "sudah N hari" setelah lewat sehari, beserta tempat menekan "Periksa lagi".
+- Halaman Sinkronisasi menulis "sudah N hari" setelah lewat sehari, beserta tempat menekan "Periksa lagi".
 - Pemilik juga melihat akun mana di HP itu yang masih punya catatan lama: nama, jumlah, dan umur terlama, tanpa isinya.
   Catatan di HP lain tidak terlihat dari sini, karena server tidak pernah menerimanya.
 - Server mengingat kunci kiriman 30 hari. Sesudahnya penolakan atau galat 500 tidak membuktikan apa pun, jadi "Periksa lagi"
