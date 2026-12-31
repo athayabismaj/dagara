@@ -1,8 +1,10 @@
 package id.dagara.app.ui.kasharian
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -80,12 +82,15 @@ internal fun ShiftHoursLine(session: CashSession, colors: DagaraColorTokens, mod
 internal fun ShiftHoursSection(session: CashSession, isTablet: Boolean, colors: DagaraColorTokens) {
     if (session.hours == null) return
     DetailSectionBlock(title = "Jam buka", isTablet = isTablet, colors = colors) {
-        ShiftHoursLine(session, colors)
-        if (session.hours == ShiftHours.SOLD_AFTER_CLOSING) {
-            Text(
-                text = "${session.outsideHoursTransactionCount} nota dibuat setelah jam tutup. Biasa terjadi bila masih ada pembeli.",
-                style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua),
-            )
+        // Di tablet bagian ini berada di dalam kotak bergaris.
+        Column(modifier = if (isTablet) Modifier.padding(horizontal = 16.dp, vertical = 11.dp) else Modifier) {
+            ShiftHoursLine(session, colors)
+            if (session.hours == ShiftHours.SOLD_AFTER_CLOSING) {
+                Text(
+                    text = "${session.outsideHoursTransactionCount} nota dibuat setelah jam tutup. Biasa terjadi bila masih ada pembeli.",
+                    style = keuanganTextStyle(13.sp, 18.sp, color = colors.teksKedua),
+                )
+            }
         }
     }
 }
