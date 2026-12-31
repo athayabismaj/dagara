@@ -601,7 +601,6 @@ class ReceiptTerminalSequenceTest {
         val vm = CashierDeviceViewModel(
             sequenceManager = manager,
             terminalRepository = V1TerminalRepository({ terminalApi }, manager::getDeviceId, dispatcher),
-            canManageDevices = true,
         )
         advanceUntilIdle()
         assertEquals("03", vm.uiState.value.suggestedCode)
@@ -632,7 +631,6 @@ class ReceiptTerminalSequenceTest {
         val vm = CashierDeviceViewModel(
             sequenceManager = manager,
             terminalRepository = V1TerminalRepository({ terminalApi }, manager::getDeviceId, dispatcher),
-            canManageDevices = false,
         )
         advanceUntilIdle()
         assertNull(vm.uiState.value.error)
@@ -642,20 +640,6 @@ class ReceiptTerminalSequenceTest {
 
         assertEquals(TerminalReceiptSequenceManager.TERMINAL_NOT_REGISTERED_MESSAGE, vm.uiState.value.error)
         assertFalse(vm.uiState.value.isRefreshed)
-    }
-
-    @Test
-    fun cashierDeviceViewModel_withoutManageRightNeverLoadsOtherDevices() = runTest(dispatcher) {
-        fakeTerminalState.allTerminals = listOf(PosTerminalDto("t1", "01", "dev-1", "Kasir 1", isActive = true))
-        val manager = buildSequenceManager()
-        val vm = CashierDeviceViewModel(
-            sequenceManager = manager,
-            terminalRepository = V1TerminalRepository({ error("Daftar perangkat tidak boleh diminta") }, manager::getDeviceId, dispatcher),
-            canManageDevices = false,
-        )
-        advanceUntilIdle()
-        assertNull(vm.uiState.value.devices)
-        assertNull(vm.uiState.value.listError)
     }
 
     @Test

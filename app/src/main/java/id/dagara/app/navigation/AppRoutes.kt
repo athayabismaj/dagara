@@ -155,6 +155,9 @@ sealed interface AppRoute {
     data object AdminBusinessHours : AppRoute { override val route = "admin/settings/business-hours" }
     data object AdminCashierDevices : AppRoute { override val route = "admin/settings/cashier-devices" }
 
+    /** Kunci aplikasi di HP ini, untuk kedua peran. */
+    data object AppLock : AppRoute { override val route = "app-lock" }
+
     /** Bantuan dan Tentang dipakai pemilik dan kasir. */
     data object Help : AppRoute { override val route = "help" }
     data object About : AppRoute { override val route = "about" }

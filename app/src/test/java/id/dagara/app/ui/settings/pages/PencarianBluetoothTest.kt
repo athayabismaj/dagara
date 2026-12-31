@@ -69,11 +69,11 @@ class PencarianBluetoothTest {
 
     @Before
     fun tampilkan() {
-        val actions = DeviceSettingsActions({}, {}, {}, {}, { pencarian++ }, {}, {}, {}, {}, { _, _, _ -> }, {})
+        val actions = DeviceSettingsActions({}, {}, {}, {}, { pencarian++ }, {}, {}, {})
         rule.setContent {
             CompositionLocalProvider(LocalDagaraColors provides LightDagaraColors, LocalActivityResultRegistryOwner provides izinDitolak) {
-                SettingsPageFrame("Perangkat & printer", null, LightDagaraColors, {}) { isTablet ->
-                    DeviceSettingsContent(state, actions, isOwner = false, canUseBiometric = false, isTablet = isTablet, colors = LightDagaraColors)
+                SettingsPageFrame("Printer & pemindai", null, LightDagaraColors, {}) {
+                    DeviceSettingsContent(state, actions, isOwner = false, colors = LightDagaraColors)
                 }
             }
         }

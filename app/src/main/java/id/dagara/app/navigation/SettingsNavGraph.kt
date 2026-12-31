@@ -23,6 +23,7 @@ import id.dagara.app.ui.settings.pages.DeviceSettingsRoute
 import id.dagara.app.ui.settings.pages.DocumentSettingsRoute
 import id.dagara.app.ui.settings.pages.PaymentSettingsRoute
 import id.dagara.app.ui.settings.pages.ReceiptSettingsRoute
+import id.dagara.app.ui.settings.pages.ScreenLockRoute
 import id.dagara.app.ui.settings.pages.SettingsPageHost
 import id.dagara.app.ui.settings.pages.StoreIdentityRoute
 import id.dagara.app.ui.settings.pages.TaxSettingsRoute
@@ -51,8 +52,6 @@ internal fun NavGraphBuilder.settingsGraph(
                     onBack = { navController.popOrFallbackToDashboard(user.role) },
                     onProfileClick = { open(user.profileRoute()) },
                     onLogout = { signOut(authViewModel, sessionManager, navController) },
-                    onCashierDevicesClick = { open(AppRoute.AdminCashierDevices.route) }
-                        .takeIf { AppRouteAccessPolicy.isAllowed(AppRoute.AdminCashierDevices.route, user) },
                 ),
             )
         }
@@ -82,6 +81,7 @@ internal fun NavGraphBuilder.settingsGraph(
     page(AppRoute.AdminCashierDevices) { CashierDevicesRoute(it) }
     page(AppRoute.AdminDeviceSettings) { DeviceSettingsRoute(it) }
     page(AppRoute.CashierSettings) { DeviceSettingsRoute(it) }
+    page(AppRoute.AppLock) { ScreenLockRoute(it) }
     page(AppRoute.ActiveSessions) { ActiveSessionsRoute(it) }
     listOf(AppRoute.SyncCenter, AppRoute.CashierSync).forEach { route ->
         page(route) { host ->

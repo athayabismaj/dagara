@@ -34,7 +34,7 @@ class KasirSettingsShellTest {
         CompositionLocalProvider(LocalKasirNavigator provides { dibuka += it }) {
             DagaraTheme {
                 SettingsPageFrame(
-                    title = "Perangkat & printer",
+                    title = "Printer & pemindai",
                     sidebar = null,
                     colors = LightDagaraColors,
                     onBack = {},

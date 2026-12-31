@@ -147,24 +147,38 @@ class LocalAppSettingsDataSource(
         )
     }
 
-    suspend fun setDevicePreferences(preferences: DevicePreferences) {
+    suspend fun setDevicePreferences(preferences: DevicePreferences) = appSettingDao.upsertAll(
+        printerEntries(preferences) + screenLockEntries(preferences.autoLockMinutes, preferences.ownerBiometricUnlock),
+    )
+
+    /** Hanya printer dan pemindai; kunci aplikasi di HP yang dipakai bergantian tidak ikut berubah. */
+    suspend fun setPrinterPreferences(preferences: DevicePreferences) = appSettingDao.upsertAll(printerEntries(preferences))
+
+    /** Hanya kunci aplikasi. */
+    suspend fun setScreenLock(autoLockMinutes: Int, ownerBiometricUnlock: Boolean) =
+        appSettingDao.upsertAll(screenLockEntries(autoLockMinutes, ownerBiometricUnlock))
+
+    private fun printerEntries(preferences: DevicePreferences): List<AppSettingEntity> {
         val now = System.currentTimeMillis()
-        val normalizedAutoLock = AutoLockPolicy.normalizeAutoLockMinutes(preferences.autoLockMinutes)
-        val effectiveBiometric = preferences.ownerBiometricUnlock && normalizedAutoLock > 0
-        appSettingDao.upsertAll(
-            listOf(
-                AppSettingEntity(AppSettingKeys.AUTO_PRINT_SALE, preferences.autoPrintReceipt.toString(), now),
-                AppSettingEntity(AppSettingKeys.PAPER_SIZE, preferences.paperSize, now),
-                AppSettingEntity(AppSettingKeys.PRINTER_CONNECTION_TYPE, preferences.printerConnectionType, now),
-                AppSettingEntity(AppSettingKeys.PRINTER_BLUETOOTH_ADDRESS, preferences.printerBluetoothAddress, now),
-                AppSettingEntity(AppSettingKeys.PRINTER_BLUETOOTH_NAME, preferences.printerBluetoothName, now),
-                AppSettingEntity(AppSettingKeys.PRINTER_AUTO_CUT, preferences.autoCutPaper.toString(), now),
-                AppSettingEntity(AppSettingKeys.PRINTER_OPEN_DRAWER, preferences.openCashDrawer.toString(), now),
-                AppSettingEntity(AppSettingKeys.AUTO_LOCK_MINUTES, normalizedAutoLock.toString(), now),
-                AppSettingEntity(AppSettingKeys.OWNER_BIOMETRIC_UNLOCK, effectiveBiometric.toString(), now),
-                AppSettingEntity(AppSettingKeys.SCANNER_SOUND_FEEDBACK, preferences.scannerSoundFeedback.toString(), now),
-                AppSettingEntity(AppSettingKeys.SCANNER_VIBRATE_FEEDBACK, preferences.scannerVibrateFeedback.toString(), now)
-            )
+        return listOf(
+            AppSettingEntity(AppSettingKeys.AUTO_PRINT_SALE, preferences.autoPrintReceipt.toString(), now),
+            AppSettingEntity(AppSettingKeys.PAPER_SIZE, preferences.paperSize, now),
+            AppSettingEntity(AppSettingKeys.PRINTER_CONNECTION_TYPE, preferences.printerConnectionType, now),
+            AppSettingEntity(AppSettingKeys.PRINTER_BLUETOOTH_ADDRESS, preferences.printerBluetoothAddress, now),
+            AppSettingEntity(AppSettingKeys.PRINTER_BLUETOOTH_NAME, preferences.printerBluetoothName, now),
+            AppSettingEntity(AppSettingKeys.PRINTER_AUTO_CUT, preferences.autoCutPaper.toString(), now),
+            AppSettingEntity(AppSettingKeys.PRINTER_OPEN_DRAWER, preferences.openCashDrawer.toString(), now),
+            AppSettingEntity(AppSettingKeys.SCANNER_SOUND_FEEDBACK, preferences.scannerSoundFeedback.toString(), now),
+            AppSettingEntity(AppSettingKeys.SCANNER_VIBRATE_FEEDBACK, preferences.scannerVibrateFeedback.toString(), now),
+        )
+    }
+
+    private fun screenLockEntries(autoLockMinutes: Int, ownerBiometricUnlock: Boolean): List<AppSettingEntity> {
+        val now = System.currentTimeMillis()
+        val minutes = AutoLockPolicy.normalizeAutoLockMinutes(autoLockMinutes)
+        return listOf(
+            AppSettingEntity(AppSettingKeys.AUTO_LOCK_MINUTES, minutes.toString(), now),
+            AppSettingEntity(AppSettingKeys.OWNER_BIOMETRIC_UNLOCK, (ownerBiometricUnlock && minutes > 0).toString(), now),
         )
     }
 

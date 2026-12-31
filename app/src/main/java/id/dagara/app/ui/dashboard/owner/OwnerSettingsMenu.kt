@@ -31,6 +31,7 @@ internal enum class OwnerSettingsItemId(val destination: AdminDestination?) {
     USERS_ACCESS(AdminDestination.UserManagement),
     CASHIER_DEVICES(AdminDestination.CashierDevices),
     DEVICES_PRINTER(AdminDestination.DeviceSettings),
+    APP_LOCK(AdminDestination.AppLock),
     ACTIVITY_HISTORY(AdminDestination.OperationalAudit),
     SYNC(AdminDestination.SyncCenter),
     SYNC_REVIEWS(AdminDestination.SyncReviews),
@@ -112,8 +113,8 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
             ),
             AppCapability.DEVICE_SETTINGS to OwnerSettingsRowModel(
                 id = OwnerSettingsItemId.DEVICES_PRINTER,
-                title = "Perangkat & printer",
-                subtitle = "Printer, pemindai, dan kunci layar HP ini",
+                title = "Printer & pemindai",
+                subtitle = "Printer struk dan bunyi pemindai",
                 icon = OwnerIcons.Printer,
                 badgeText = if (state.isPrinterConfigured) null else "Atur",
                 badgeTone = if (state.isPrinterConfigured) OwnerSettingsBadgeTone.NONE else OwnerSettingsBadgeTone.WARNING,
@@ -151,6 +152,9 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
             "Akun",
             AppCapability.BACKOFFICE to OwnerSettingsRowModel(
                 OwnerSettingsItemId.PROFILE, "Profil", "Nama, kata sandi, dan PIN", OwnerIcons.UserSingle,
+            ),
+            AppCapability.DEVICE_SETTINGS to OwnerSettingsRowModel(
+                OwnerSettingsItemId.APP_LOCK, "Kunci aplikasi", "Kunci otomatis dan sidik jari", Icons.Outlined.Lock,
             ),
             AppCapability.BACKOFFICE to OwnerSettingsRowModel(
                 OwnerSettingsItemId.ACTIVE_SESSIONS, "Sesi login aktif", "HP yang sedang masuk ke akunmu", Icons.Outlined.Shield,

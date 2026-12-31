@@ -23,6 +23,7 @@ class BackofficeNavigationFlowTest {
             AppRoute.AdminSettings,
             AppRoute.AdminStoreSettings,
             AppRoute.AdminDeviceSettings,
+            AppRoute.AppLock,
             AppRoute.AdminReceiptSettings,
             AppRoute.AdminTaxSettings,
             AppRoute.AdminPaymentSettings,
@@ -54,7 +55,7 @@ class BackofficeNavigationFlowTest {
         assertEquals("Ekspor data", backofficeRouteTitle(AppRoute.DataExport.route, "OWNER"))
         assertEquals("Stok", backofficeRouteTitle(AppRoute.StockReport.route, "OWNER"))
         assertEquals("Pelanggan", backofficeRouteTitle(AppRoute.Customers.route, "OWNER"))
-        assertEquals("Perangkat & printer", backofficeRouteTitle(AppRoute.AdminDeviceSettings.route, "OWNER"))
+        assertEquals("Printer & pemindai", backofficeRouteTitle(AppRoute.AdminDeviceSettings.route, "OWNER"))
         assertEquals("Tampilan struk", backofficeRouteTitle(AppRoute.AdminReceiptSettings.route, "OWNER"))
         assertEquals("Profil", backofficeRouteTitle(AppRoute.AdminProfile.route, "OWNER"))
     }

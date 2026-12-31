@@ -121,7 +121,7 @@ internal object OwnerNotificationsBuilder {
                 id = ID_PRINTER_UNCONFIGURED,
                 severity = OwnerNotificationSeverity.SETTINGS,
                 title = "Printer belum diatur",
-                subtitle = "Perangkat & printer",
+                subtitle = "Printer & pemindai",
                 fingerprint = fp,
                 destination = OwnerNotificationDestination.DEVICE_SETTINGS,
                 isRead = readFingerprints[ID_PRINTER_UNCONFIGURED] == fp,

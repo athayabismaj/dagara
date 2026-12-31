@@ -36,7 +36,8 @@ import id.dagara.app.ui.security.ActiveSessionsUiState
 import id.dagara.app.ui.security.previewSessions
 import id.dagara.app.ui.settings.BankAccountsUiState
 import id.dagara.app.ui.settings.CashierDeviceUiState
-import id.dagara.app.ui.settings.DeviceSettingsForm
+import id.dagara.app.ui.settings.ScreenLockForm
+import id.dagara.app.ui.settings.ScreenLockUiState
 import id.dagara.app.ui.settings.DeviceSettingsUiState
 import id.dagara.app.ui.settings.ReceiptMediaUiState
 import id.dagara.app.ui.settings.StoreSettingsForm
@@ -85,7 +86,9 @@ class SettingsPagesUiTest {
     )
 
     private var deviceState by mutableStateOf(DeviceSettingsUiState(isLoaded = true))
-    private val deviceActions = DeviceSettingsActions({}, { change -> deviceState = deviceState.copy(form = deviceState.form.change()) }, {}, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {})
+    private val deviceActions = DeviceSettingsActions({}, { change -> deviceState = deviceState.copy(form = deviceState.form.change()) }, {}, {}, {}, {}, {}, {})
+    private var lockState by mutableStateOf(ScreenLockUiState(isLoaded = true))
+    private val lockActions = ScreenLockActions({}, { change -> lockState = lockState.copy(form = lockState.form.change()) }, {}, {}, { _, _, _ -> }, {})
     private val terminalActions = CashierDeviceActions({}, { _, _ -> }, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}, {}, {}, {})
     private val devices = CashierDeviceUiState(
         deviceId = "android-1a2b3c4d",
@@ -122,16 +125,20 @@ class SettingsPagesUiTest {
     )
 
     @Composable
-    private fun ColumnScope.Device(isOwner: Boolean, isTablet: Boolean, colors: DagaraColorTokens) =
-        DeviceSettingsContent(deviceState, deviceActions, isOwner, canUseBiometric = true, isTablet = isTablet, colors = colors)
+    private fun ColumnScope.Device(isOwner: Boolean, colors: DagaraColorTokens) =
+        DeviceSettingsContent(deviceState, deviceActions, isOwner, colors)
+
+    @Composable
+    private fun ColumnScope.Lock(isOwner: Boolean, isTablet: Boolean, colors: DagaraColorTokens) =
+        ScreenLockContent(lockState, lockActions, isOwner, canUseBiometric = true, isTablet = isTablet, colors = colors)
 
     // ─── Perilaku ─────────────────────────────────────────────────────────────
 
     @Test
     fun ownerBiometricNeedsAutoLockAndNeverShowsForCashier() {
-        deviceState = DeviceSettingsUiState(isLoaded = true, form = DeviceSettingsForm(autoLockMinutes = 0))
+        lockState = ScreenLockUiState(isLoaded = true, form = ScreenLockForm(autoLockMinutes = 0))
         var isOwner by mutableStateOf(true)
-        show("Perangkat & printer") { Device(isOwner, it, LightDagaraColors) }
+        show("Kunci aplikasi") { Lock(isOwner, it, LightDagaraColors) }
 
         listOf("0", "1", "5", "15").forEach { composeRule.onNodeWithTag("settings-autolock-$it").performScrollTo().assertIsDisplayed() }
         composeRule.onNodeWithTag("settings-owner-biometric-toggle").performScrollTo().assertIsNotEnabled()
@@ -145,16 +152,16 @@ class SettingsPagesUiTest {
 
     @Test
     fun hiddenAndRemovedDeviceOptionsAreNotShown() {
-        show("Perangkat & printer") { Device(isOwner = true, isTablet = it, colors = LightDagaraColors) }
+        show("Printer & pemindai") { Device(isOwner = true, colors = LightDagaraColors) }
 
-        listOf("Toleransi selisih kas", "Spooler OS").forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
+        listOf("Toleransi selisih kas", "Spooler OS", "Kunci otomatis", "HP ini").forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
         composeRule.onNodeWithTag("settings-printer-${PrinterConnectionType.SYSTEM.name}").assertIsDisplayed()
     }
 
     @Test
     fun autoPrintIsOffUntilChosenAndUnavailableForTheAndroidPrinter() {
         deviceState = DeviceSettingsUiState(isLoaded = true)
-        show("Perangkat & printer") { Device(isOwner = false, isTablet = it, colors = LightDagaraColors) }
+        show("Printer & pemindai") { Device(isOwner = false, colors = LightDagaraColors) }
         val toggle = composeRule.onNodeWithTag("settings-auto-print")
         toggle.performScrollTo().assertIsOff().performClick()
         toggle.assertIsOn()
@@ -225,10 +232,12 @@ class SettingsPagesUiTest {
     }
 
     private fun captureDevice(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
-        show("Perangkat & printer", colors, withSidebar) { isTablet ->
-            ThisDeviceCard(devices, colors, "Asia/Jakarta", {}, "")
-            Device(isOwner = true, isTablet = isTablet, colors = colors)
-        }
+        show("Printer & pemindai", colors, withSidebar) { Device(isOwner = true, colors = colors) }
+        capture(name)
+    }
+
+    private fun captureLock(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
+        show("Kunci aplikasi", colors, withSidebar) { Lock(isOwner = true, isTablet = it, colors = colors) }
         capture(name)
     }
 
@@ -304,6 +313,8 @@ class SettingsPagesUiTest {
     @Test fun perangkatKasirHpGelap() = captureCashierDevices("perangkat_kasir_hp_gelap", DarkDagaraColors)
     @Test fun printerHpTerang() = captureDevice("printer_hp_terang", LightDagaraColors)
     @Test fun printerHpGelap() = captureDevice("printer_hp_gelap", DarkDagaraColors)
+    @Test fun kunciHpTerang() = captureLock("kunci_hp_terang", LightDagaraColors)
+    @Test fun kunciHpGelap() = captureLock("kunci_hp_gelap", DarkDagaraColors)
     @Test fun sesiHpTerang() = captureSessions("sesi_hp_terang", LightDagaraColors)
     @Test fun sesiHpGelap() = captureSessions("sesi_hp_gelap", DarkDagaraColors)
     @Test fun bantuanHpTerang() = captureHelp("bantuan_hp_terang", LightDagaraColors)

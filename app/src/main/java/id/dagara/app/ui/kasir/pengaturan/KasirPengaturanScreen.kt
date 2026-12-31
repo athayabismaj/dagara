@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -44,8 +45,9 @@ import id.dagara.app.ui.theme.rememberDagaraColors
 internal enum class KasirPengaturanItem(val group: String, val title: String, val subtitle: String, val route: AppRoute) {
     PELANGGAN("Operasional", "Pelanggan", "Data dan riwayat belanja pelanggan", AppRoute.Customers),
     PENAWARAN("Operasional", "Penawaran (RAB)", "Penawaran harga yang disimpan", AppRoute.Quotations),
-    PRINTER("Operasional", "Perangkat & printer", "Printer, pemindai, dan kunci otomatis", AppRoute.CashierSettings),
+    PRINTER("Operasional", "Printer & pemindai", "Printer struk dan bunyi pemindai", AppRoute.CashierSettings),
     PROFIL("Akun", "Profil", "Kata sandi dan PIN", AppRoute.CashierProfile),
+    KUNCI("Akun", "Kunci aplikasi", "Kapan aplikasi meminta PIN", AppRoute.AppLock),
     SINKRONISASI("Aplikasi", "Pengiriman data", "Kirim dan terima data", AppRoute.CashierSync),
     BANTUAN("Aplikasi", "Bantuan & tentang", "Salin info aplikasi dan versi", AppRoute.Help),
     ;
@@ -56,6 +58,7 @@ internal enum class KasirPengaturanItem(val group: String, val title: String, va
             PENAWARAN -> OwnerIcons.DocumentReport
             PRINTER -> OwnerIcons.Printer
             PROFIL -> OwnerIcons.UserSingle
+            KUNCI -> Icons.Outlined.Lock
             SINKRONISASI -> OwnerIcons.SyncArrows
             BANTUAN -> Icons.AutoMirrored.Outlined.HelpOutline
         }

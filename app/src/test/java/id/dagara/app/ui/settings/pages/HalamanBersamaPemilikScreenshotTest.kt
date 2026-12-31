@@ -10,7 +10,6 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import id.dagara.app.data.model.PosTerminalDto
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.help.AboutContent
@@ -18,8 +17,8 @@ import id.dagara.app.ui.help.HelpContent
 import id.dagara.app.ui.help.SupportContact
 import id.dagara.app.ui.help.previewSupportInfo
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
-import id.dagara.app.ui.settings.CashierDeviceUiState
 import id.dagara.app.ui.settings.DeviceSettingsUiState
+import id.dagara.app.ui.settings.ScreenLockUiState
 import id.dagara.app.ui.settings.ProfileScreen
 import id.dagara.app.ui.settings.ProfileScreenUiModel
 import id.dagara.app.ui.sync.SyncPageContent
@@ -59,19 +58,19 @@ internal class HalamanBersamaPemilikScreenshotTest(private val ukuran: String, p
     ).takeIf { ukuran != "hp" }
 
     @Test
-    fun perangkat() = capture("perangkat", "Perangkat & printer") { isTablet ->
-        ThisDeviceCard(
-            CashierDeviceUiState(
-                deviceId = "android-1a2b3c4d",
-                ownCode = "01",
-                ownLabel = "Kasir depan",
-                devices = listOf(PosTerminalDto("t1", "01", "android-1a2b3c4d", "Kasir depan", lastSeenAt = "2026-12-25T03:32:00Z")),
-            ),
-            colors, "Asia/Jakarta", {}, "",
-        )
+    fun printer() = capture("printer", "Printer & pemindai") {
         DeviceSettingsContent(
             DeviceSettingsUiState(isLoaded = true),
-            DeviceSettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {}),
+            DeviceSettingsActions({}, {}, {}, {}, {}, {}, {}, {}),
+            isOwner = true, colors = colors,
+        )
+    }
+
+    @Test
+    fun kunci() = capture("kunci", "Kunci aplikasi") { isTablet ->
+        ScreenLockContent(
+            ScreenLockUiState(isLoaded = true),
+            ScreenLockActions({}, {}, {}, {}, { _, _, _ -> }, {}),
             isOwner = true, canUseBiometric = true, isTablet = isTablet, colors = colors,
         )
     }

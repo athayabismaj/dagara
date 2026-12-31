@@ -108,7 +108,7 @@ private fun ColumnScope.StoppedContent(job: LabelJob, state: LabelPrintState, co
         CountRowWithNote(job, state, colors, actions)
     }
     val fix = when (job.error) {
-        PrinterErrorReason.NOT_CONFIGURED -> "Buka Perangkat & printer" to actions.onOpenPrinterSettings
+        PrinterErrorReason.NOT_CONFIGURED -> "Buka Printer & pemindai" to actions.onOpenPrinterSettings
         PrinterErrorReason.PERMISSION -> "Izinkan Bluetooth" to actions.onAllowBluetooth
         else -> null
     }

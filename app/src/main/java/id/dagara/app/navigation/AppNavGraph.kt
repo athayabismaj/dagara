@@ -606,6 +606,7 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.Settings -> if (isCashier) AppRoute.CashierSettings.route else AppRoute.AdminSettings.route
         AdminDestination.StoreSettings -> AppRoute.AdminStoreSettings.route
         AdminDestination.DeviceSettings -> if (isCashier) AppRoute.CashierSettings.route else AppRoute.AdminDeviceSettings.route
+        AdminDestination.AppLock -> AppRoute.AppLock.route
         AdminDestination.ReceiptSettings -> AppRoute.AdminReceiptSettings.route
         AdminDestination.TaxSettings -> AppRoute.AdminTaxSettings.route
         AdminDestination.PaymentSettings -> AppRoute.AdminPaymentSettings.route

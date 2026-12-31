@@ -54,13 +54,12 @@ internal data class CashierDeviceUiState(
 }
 
 /**
- * Status perangkat kasir HP ini, dan daftar semua perangkat kasir bila [canManageDevices].
+ * HP ini sebagai HP kasir, dan daftar semua HP kasir.
  * Server tetap menolak perubahan dari akun selain pemilik.
  */
 internal class CashierDeviceViewModel(
     private val sequenceManager: TerminalReceiptSequenceManager,
     private val terminalRepository: TerminalRepository,
-    private val canManageDevices: Boolean,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(CashierDeviceUiState(deviceId = sequenceManager.getDeviceId()))
     val uiState: StateFlow<CashierDeviceUiState> = _uiState.asStateFlow()
@@ -76,7 +75,7 @@ internal class CashierDeviceViewModel(
             showCachedStatus()
             val result = runSuspendCatching { sequenceManager.syncFromServer() }.getOrNull()
             showCachedStatus()
-            if (canManageDevices) reloadDevices()
+            reloadDevices()
             _uiState.update { state ->
                 val done = state.copy(isSyncing = false)
                 when (result) {
@@ -245,9 +244,8 @@ internal class CashierDeviceViewModel(
         fun factory(
             sequenceManager: TerminalReceiptSequenceManager,
             terminalRepository: TerminalRepository,
-            canManageDevices: Boolean,
         ): ViewModelProvider.Factory = viewModelFactory {
-            CashierDeviceViewModel(sequenceManager, terminalRepository, canManageDevices)
+            CashierDeviceViewModel(sequenceManager, terminalRepository)
         }
     }
 }
