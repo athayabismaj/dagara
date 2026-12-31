@@ -231,9 +231,11 @@ class AppRouteAccessPolicyTest {
             AppRoute.AdminTaxSettings,
             AppRoute.AdminPaymentSettings,
             AppRoute.AdminDocumentSettings,
-            AppRoute.AdminCashierRules,
+            AppRoute.AdminCashierDiscount,
+            AppRoute.AdminCashRounding,
             AppRoute.AdminBusinessHours,
             AppRoute.AdminCashierDevices,
+            AppRoute.AdminDataTransfer,
         )
         ownerPages.forEach { page ->
             assertTrue(page.route, AppRouteAccessPolicy.isAllowed(page.route, "OWNER"))
@@ -241,7 +243,7 @@ class AppRouteAccessPolicyTest {
             assertFalse(page.route, AppRouteAccessPolicy.isAllowed(page.route, ServerCapability.KASIR_DEFAULT_SET))
             assertFalse(page.route, AppRouteAccessPolicy.isAllowed(page.route, "guest"))
         }
-        listOf(AppRoute.Help, AppRoute.About).forEach { page ->
+        listOf(AppRoute.Help, AppRoute.AppLock).forEach { page ->
             assertTrue(page.route, AppRouteAccessPolicy.isAllowed(page.route, "OWNER"))
             assertTrue(page.route, AppRouteAccessPolicy.isAllowed(page.route, "KASIR"))
             assertFalse(page.route, AppRouteAccessPolicy.isAllowed(page.route, "guest"))

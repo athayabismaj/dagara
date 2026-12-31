@@ -56,12 +56,13 @@ class SyncPageTest {
     private fun show(
         state: CashierSyncUiState,
         isOwner: Boolean = false,
+        reviewCount: Int? = null,
         colors: DagaraColorTokens = LightDagaraColors,
     ) {
         composeRule.setContent {
             CompositionLocalProvider(LocalDagaraColors provides colors) {
                 SettingsPageFrame("Pengiriman data", sidebar = null, colors = colors, onBack = {}) {
-                    SyncPageContent(state, colors, { sends++ }, {}, { shared += it }, { _, _ -> }, openReviews.takeIf { isOwner })
+                    SyncPageContent(state, colors, { sends++ }, {}, { shared += it }, { _, _ -> }, openReviews.takeIf { isOwner }, reviewCount)
                 }
             }
         }
@@ -106,15 +107,25 @@ class SyncPageTest {
     }
 
     @Test
-    fun onlyTheOwnerGetsTheReviewShortcut() {
-        show(previewSyncState, isOwner = true)
+    fun theOwnerOpensReviewsFromHereEvenWhenThisPhoneHasNothingUnsent() {
+        show(CashierSyncUiState(isInitialLoading = false, isServerOnline = true), isOwner = true, reviewCount = 2)
+        composeRule.onNodeWithText("2 data menunggu keputusanmu.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("sync-open-reviews").performScrollTo().performClick()
         assertEquals(1, reviewsOpened)
     }
 
     @Test
+    fun anUnknownReviewCountIsNotShownAsZero() {
+        show(previewSyncState, isOwner = true)
+        composeRule.onAllNodesWithText("menunggu keputusanmu", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("Tidak ada yang menunggu.").assertCountEquals(0)
+        composeRule.onNodeWithTag("sync-open-reviews").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun cashierHasNoReviewShortcut() {
         show(previewSyncState)
+        composeRule.onAllNodesWithTag("sync-reviews").assertCountEquals(0)
         composeRule.onAllNodesWithTag("sync-open-reviews").assertCountEquals(0)
     }
 
@@ -163,7 +174,7 @@ class SyncPageTest {
     @Test fun catatanLamaGelap() { show(withOldRecords, isOwner = true, colors = DarkDagaraColors); capture("catatan_lama_gelap") }
 
     @Test fun kasirTerang() { show(previewSyncState); capture("kasir_terang") }
-    @Test fun pemilikGelap() { show(previewSyncState.copy(isServerOnline = false), isOwner = true, colors = DarkDagaraColors); capture("pemilik_gelap") }
+    @Test fun pemilikGelap() { show(previewSyncState.copy(isServerOnline = false), isOwner = true, reviewCount = 2, colors = DarkDagaraColors); capture("pemilik_gelap") }
 
     private fun showRecovery(confirmation: String, colors: DagaraColorTokens = LightDagaraColors) {
         val state = TenantRecoveryUiState(

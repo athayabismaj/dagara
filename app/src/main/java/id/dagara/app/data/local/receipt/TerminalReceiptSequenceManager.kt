@@ -429,7 +429,7 @@ class TerminalReceiptSequenceManager(
     companion object {
         const val MAX_DAILY_SEQUENCE = 999_999
         const val TERMINAL_NOT_REGISTERED_MESSAGE =
-            "HP ini belum terdaftar sebagai HP kasir. Minta pemilik mendaftarkannya di Pengaturan, Perangkat kasir."
+            "HP ini belum terdaftar sebagai HP kasir. Minta pemilik mendaftarkannya di Pengaturan, HP kasir."
         const val TERMINAL_INACTIVE_MESSAGE =
             "HP ini dinonaktifkan oleh pemilik. Hubungi pemilik toko."
 
@@ -438,7 +438,7 @@ class TerminalReceiptSequenceManager(
             "TERMINAL_CODE_TAKEN" -> "Kode perangkat sudah dipakai HP lain. Pilih kode lain."
             "TERMINAL_DEVICE_ALREADY_REGISTERED" -> "HP ini sudah terdaftar dengan kode perangkat lain."
             "TERMINAL_INACTIVE" -> TERMINAL_INACTIVE_MESSAGE
-            "PLAN_LIMIT_REACHED" -> "Batas jumlah perangkat kasir pada paket usaha sudah tercapai."
+            "PLAN_LIMIT_REACHED" -> "Batas jumlah HP kasir pada paket usaha sudah tercapai."
             else -> fallback
         }
     }

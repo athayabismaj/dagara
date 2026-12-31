@@ -135,7 +135,7 @@ class PrinterSettingsAndMigratedRoutesAuditTest {
                             onLogout = {},
                         )
                     }
-                    3 -> KasirPengaturanScreen(KasirPengaturanItem.entries, KasirSidebarSignals(), onBack = {}, onOpen = {})
+                    3 -> KasirPengaturanScreen(KasirPengaturanItem.entries, KasirSidebarSignals(), "Budi Kasir", onBack = {}, onOpen = {})
                     4 -> ProfileRoute(
                         fallbackName = "Owner",
                         fallbackRole = "OWNER",

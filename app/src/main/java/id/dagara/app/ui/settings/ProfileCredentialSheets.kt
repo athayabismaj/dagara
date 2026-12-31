@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.validation.CredentialValidator
+import id.dagara.app.ui.auth.OTHER_PHONES_SIGN_IN_AGAIN
 import id.dagara.app.ui.auth.PinDeleteIcon
 import id.dagara.app.ui.auth.MaxPinLength
 import id.dagara.app.ui.auth.PIN_ERROR_DOTS_DURATION_MS
@@ -376,6 +377,14 @@ internal fun ProfileChangePasswordSheet(
                     fieldTestTag = "credential-confirmation",
                     eyeTestTag = "credential-confirmation-eye",
                     errorTestTag = "credential-confirmation-error",
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = OTHER_PHONES_SIGN_IN_AGAIN,
+                    style = profileTextStyle(13.sp, 18.sp, color = colors.teksKedua),
+                    modifier = Modifier.testTag("password-other-phones"),
                 )
             }
         }

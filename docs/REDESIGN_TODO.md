@@ -216,6 +216,8 @@ tampilan struk, perangkat & printer, profil), pengguna & akses (`ui/users/`, `Ow
   (Sinkronisasi, Ekspor, Impor) · Akun (Profil, Kata sandi & PIN, Sesi login aktif, Keluar semua perangkat) ·
   Aplikasi (Bantuan & dukungan, Tentang Dagara, Server dev).
   Selesai di `feat/rapikan-pengaturan`: susunan akhir Toko · Karyawan & perangkat · Data · Akun · Bantuan · Tindakan berbahaya.
+  Disusun ulang di `feat/pengaturan-ringkas`: Toko · Penjualan · Struk & printer · Karyawan · Akun & keamanan · Data & bantuan, dengan
+  nilai sekarang di tiap baris. Menu kasir menjadi satu daftar tanpa kelompok.
 - [x] P1 · A4-b — Empat pintu urusan sinkron (Sinkronisasi, Perlu ditinjau, Sinkron Data kasir, aksi toast).
   Path: `ui/sync/SyncCenterScreen.kt` (1.720), `ui/dashboard/owner/OwnerSyncReviewScreen.kt`,
   `ui/cashier/sync/CashierSyncScreen.kt`.
@@ -228,12 +230,15 @@ tampilan struk, perangkat & printer, profil), pengguna & akses (`ui/users/`, `Ow
 - [x] P1 · A10 — Panduan memulai hanya dari banner Beranda.
   Path: `navigation/DashboardNavGraph.kt:100`, `ui/onboarding/OwnerOnboardingScreen.kt`.
   Saran: baris "Panduan memulai" di Pengaturan selama syarat belum lengkap.
-  Selesai di `feat/rapikan-pengaturan`: baris "Panduan memulai" di Pengaturan, Bantuan.
+  Selesai di `feat/rapikan-pengaturan`: baris "Panduan memulai" di Pengaturan, Bantuan. Sejak `feat/pengaturan-ringkas` ada di dalam
+  halaman Bantuan.
 - [x] P1 · B13 — Dua implementasi profil (pemilik vs kasir). Disatukan ke `ProfileScreen` + `EditProfileScreen` + `ProfileCredentialSheets` adaptif per peran; layar profil lama dihapus (`feat/redesign-profil`).
 - [ ] P1 · E5 — `OwnerSettingsRoute` memuat data langsung di composable dengan `runCatching` (menelan
   `CancellationException`); notifikasi dihitung ulang di sini dan di Beranda.
   Path: `ui/dashboard/owner/OwnerSettingsScreen.kt:367-395`.
   Saran: `OwnerSettingsViewModel` + `runSuspendCatching`; notifikasi dari ViewModel bersama (lihat g).
+  Sebagian di `feat/pengaturan-ringkas`: `OwnerSettingsViewModel` memuat isi menu dan `CancellationException` tidak ditelan lagi.
+  Sisa: notifikasi masih dihitung di menu ini dan di Beranda.
 - [x] P1 · E3/E4-c — File gemuk:
   - `ui/settings/SharedSettingsScreen.kt` (2.906): `StoreIdentityScreen`, `ReceiptAppearanceScreen`
     (+ `ReceiptPreview`), `DevicePrinterScreen` (printer, perangkat keras, perangkat kasir, PIN kunci).
@@ -448,8 +453,7 @@ Dikerjakan bersamaan dengan area (a) supaya layar berikutnya tinggal merakit.
   10 dialog konfirmasi, 9 empty state, 19 filter modal/sheet, 24 toast/banner. `AppEmptyState` dipakai 2 file,
   `AppErrorState` 3 file, `AlertDialog` mentah 33 file.
   Path: `ui/components/` (`AppFeedbackComponents.kt`, `AppModalComponents.kt`, `TBTopAppBar.kt`,
-  `TbPagination.kt`, `TbMobileListControls.kt`, `notifications/`), `ui/dashboard/BackofficeTopBarComponents.kt`,
-  `ui/dashboard/RoleHeaderComponents.kt`.
+  `TbPagination.kt`, `TbMobileListControls.kt`, `notifications/`).
   Saran: paket `ui/designsystem/`: `DagaraTopBar`, `DagaraButton` (utama/kedua/bahaya), `DagaraTextField`
   (+ uang, PIN), `DagaraCard`, `DagaraListRow` (dari Pengaturan), `DagaraStatusDot`/`StatusLabel`,
   `DagaraConfirmDialog`, `DagaraEmptyState`/`ErrorState`/`Loading`, `DagaraFilterSheet`, satu `Toast`.
@@ -482,7 +486,9 @@ Dikerjakan bersamaan dengan area (a) supaya layar berikutnya tinggal merakit.
   `ui/dashboard/DashboardPalette.kt` (sebagian), ~~`BackofficeAccountPopoverOverlay`~~, ~~`CashierShellSidebar`~~
   (dihapus di `feat/rapikan-pengaturan`), `ownerMenuParentRoute` selalu `null`
   (`navigation/BackofficeNavigationFlow.kt:58`). `AdminDashboardShell`, `CashierOwnerScreenHost`, `CameraBarcodeScannerDialog`, dan
-  `PosTokens` dihapus di `feat/redesign-kasir-k5b`. Sisa milik pemilik tanpa pemakai: `BackofficeAdaptiveShell`,
+  `PosTokens` dihapus di `feat/redesign-kasir-k5b`. `BackofficeAdaptiveShell`, `BackofficeTopBarComponents.kt`,
+  `RoleHeaderComponents.kt`, `AccountSheet.kt`, dan `OwnerKeuangan*.kt` dihapus di `feat/pengaturan-ringkas`. Sisa milik pemilik tanpa pemakai:
+  `GreenCollapsingHeader.kt` (sebagian), `OwnerPhoneBottomNav` (`OwnerNavigationBars.kt`),
   `ui/dashboard/offline/OfflineDashboardSection.kt`, `ui/dashboard/owner/OwnerDashboardReportCards.kt`, `ui/components/AdaptiveLayout.kt`,
   `ui/components/TBTopAppBar.kt`, `ui/components/TbMobileListControls.kt`, `ui/components/TbPagination.kt`, `ui/auth/AuthAdaptiveScaffold.kt`.
 - [ ] P2 · E8 — Nama `Tb*`: komponen (`TbPagination`, `TbMobileListControls`, `TBTopAppBar`, `TbWindowWidthClass`,

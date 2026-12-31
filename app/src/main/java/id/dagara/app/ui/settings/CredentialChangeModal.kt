@@ -1228,7 +1228,6 @@ internal fun PasswordPopupReferenceFrame(
         userName = "Hendra Wijaya",
         role = "OWNER",
         email = "hendra@usaha.id",
-        userId = "OWN-540",
         storeName = "Toko Baja Utama",
     )
     Box(modifier = modifier.fillMaxSize()) {
@@ -1236,7 +1235,6 @@ internal fun PasswordPopupReferenceFrame(
             model = bgModel,
             onBack = {},
             onEditProfileClick = {},
-            onCopyUserId = {},
             onChangePasswordClick = {},
             onChangePinClick = {},
             onLogoutClick = {},
@@ -1323,7 +1321,6 @@ internal fun PinPopupReferenceFrame(
         userName = "Hendra Wijaya",
         role = "OWNER",
         email = "hendra@usaha.id",
-        userId = "OWN-540",
         storeName = "Toko Baja Utama",
     )
     Box(modifier = modifier.fillMaxSize()) {
@@ -1331,7 +1328,6 @@ internal fun PinPopupReferenceFrame(
             model = bgModel,
             onBack = {},
             onEditProfileClick = {},
-            onCopyUserId = {},
             onChangePasswordClick = {},
             onChangePinClick = {},
             onLogoutClick = {},

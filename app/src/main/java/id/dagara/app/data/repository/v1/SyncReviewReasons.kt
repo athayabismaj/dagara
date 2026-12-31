@@ -60,8 +60,8 @@ internal object SyncReviewReasons {
         "SESSION_NUMBER_CONFLICT" to SyncReviewReason("Nomor shift sudah dipakai"),
         "SESSION_NUMBER_DATE_MISMATCH" to SyncReviewReason("Tanggal di nomor shift berbeda"),
         "INVALID_SESSION_NUMBER_FORMAT" to SyncReviewReason("Nomor shift tidak dikenali"),
-        "TERMINAL_INACTIVE" to SyncReviewReason("Perangkat kasir dinonaktifkan"),
-        "TERMINAL_DEVICE_MISMATCH" to SyncReviewReason("Perangkat kasir sudah berganti HP"),
+        "TERMINAL_INACTIVE" to SyncReviewReason("HP kasir dinonaktifkan"),
+        "TERMINAL_DEVICE_MISMATCH" to SyncReviewReason("Kode kasir sudah pindah ke HP lain"),
     )
 
     private val unknown = SyncReviewReason("Perlu diperiksa")

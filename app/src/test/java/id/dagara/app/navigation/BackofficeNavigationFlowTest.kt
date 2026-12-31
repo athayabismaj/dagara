@@ -23,15 +23,17 @@ class BackofficeNavigationFlowTest {
             AppRoute.AdminSettings,
             AppRoute.AdminStoreSettings,
             AppRoute.AdminDeviceSettings,
+            AppRoute.AdminDataTransfer,
+            AppRoute.AppLock,
             AppRoute.AdminReceiptSettings,
             AppRoute.AdminTaxSettings,
             AppRoute.AdminPaymentSettings,
             AppRoute.AdminDocumentSettings,
-            AppRoute.AdminCashierRules,
+            AppRoute.AdminCashierDiscount,
+            AppRoute.AdminCashRounding,
             AppRoute.AdminBusinessHours,
             AppRoute.AdminCashierDevices,
             AppRoute.Help,
-            AppRoute.About,
             AppRoute.DataExport,
         ).forEach {
             assertFalse(isBackofficePrimaryRoute(it.route, "OWNER"))
@@ -53,7 +55,7 @@ class BackofficeNavigationFlowTest {
         assertEquals("Ekspor data", backofficeRouteTitle(AppRoute.DataExport.route, "OWNER"))
         assertEquals("Stok", backofficeRouteTitle(AppRoute.StockReport.route, "OWNER"))
         assertEquals("Pelanggan", backofficeRouteTitle(AppRoute.Customers.route, "OWNER"))
-        assertEquals("Perangkat & printer", backofficeRouteTitle(AppRoute.AdminDeviceSettings.route, "OWNER"))
+        assertEquals("Printer & pemindai", backofficeRouteTitle(AppRoute.AdminDeviceSettings.route, "OWNER"))
         assertEquals("Tampilan struk", backofficeRouteTitle(AppRoute.AdminReceiptSettings.route, "OWNER"))
         assertEquals("Profil", backofficeRouteTitle(AppRoute.AdminProfile.route, "OWNER"))
     }
@@ -91,17 +93,18 @@ class BackofficeNavigationFlowTest {
         assertEquals(AppRoute.Quotations.route, AdminDestination.Quotations.adminRouteOrNull("owner"))
         assertEquals(AppRoute.AdminDeviceSettings.route, AdminDestination.DeviceSettings.adminRouteOrNull("owner"))
         assertEquals(AppRoute.CashierSettings.route, AdminDestination.DeviceSettings.adminRouteOrNull("kasir"))
+        assertEquals(AppRoute.CashierMenu.route, AdminDestination.Settings.adminRouteOrNull("kasir"))
+        assertEquals(AppRoute.AdminSettings.route, AdminDestination.Settings.adminRouteOrNull("owner"))
         assertEquals(AppRoute.AdminReceiptSettings.route, AdminDestination.ReceiptSettings.adminRouteOrNull("owner"))
         assertNull(AdminDestination.ReceiptSettings.adminRouteOrNull("admin"))
         assertEquals(AppRoute.AdminTaxSettings.route, AdminDestination.TaxSettings.adminRouteOrNull("owner"))
         assertEquals(AppRoute.AdminPaymentSettings.route, AdminDestination.PaymentSettings.adminRouteOrNull("owner"))
         assertEquals(AppRoute.AdminDocumentSettings.route, AdminDestination.DocumentSettings.adminRouteOrNull("owner"))
-        assertEquals(AppRoute.AdminCashierRules.route, AdminDestination.CashierRules.adminRouteOrNull("owner"))
+        assertEquals(AppRoute.AdminCashierDiscount.route, AdminDestination.CashierDiscount.adminRouteOrNull("owner"))
+        assertEquals(AppRoute.AdminCashRounding.route, AdminDestination.CashRounding.adminRouteOrNull("owner"))
         assertEquals(AppRoute.AdminCashierDevices.route, AdminDestination.CashierDevices.adminRouteOrNull("owner"))
-        assertEquals(AppRoute.OwnerOnboarding.route, AdminDestination.SetupGuide.adminRouteOrNull("owner"))
         listOf("owner", "kasir").forEach { role ->
             assertEquals(AppRoute.Help.route, AdminDestination.Help.adminRouteOrNull(role))
-            assertEquals(AppRoute.About.route, AdminDestination.About.adminRouteOrNull(role))
         }
         listOf(
             AdminDestination.StoreSettings,
@@ -109,10 +112,10 @@ class BackofficeNavigationFlowTest {
             AdminDestination.PaymentSettings,
             AdminDestination.ReceiptSettings,
             AdminDestination.DocumentSettings,
-            AdminDestination.CashierRules,
+            AdminDestination.CashierDiscount,
+            AdminDestination.CashRounding,
             AdminDestination.BusinessHours,
             AdminDestination.CashierDevices,
-            AdminDestination.SetupGuide,
         ).forEach { assertFalse("$it terbuka untuk kasir", AppRouteAccessPolicy.isAllowed(it.adminRouteOrNull("kasir"), "kasir")) }
     }
 }

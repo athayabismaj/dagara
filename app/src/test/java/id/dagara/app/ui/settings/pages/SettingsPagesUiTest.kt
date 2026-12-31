@@ -27,16 +27,15 @@ import id.dagara.app.data.printer.PrinterConnectionType
 import id.dagara.app.data.repository.v1.BankAccount
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
+import id.dagara.app.ui.help.AboutContent
 import id.dagara.app.ui.help.HelpContent
 import id.dagara.app.ui.help.SupportContact
 import id.dagara.app.ui.help.previewSupportInfo
 import id.dagara.app.ui.produk.shared.ProdukSidebarModel
-import id.dagara.app.ui.security.ActiveSessionsContent
-import id.dagara.app.ui.security.ActiveSessionsUiState
-import id.dagara.app.ui.security.previewSessions
 import id.dagara.app.ui.settings.BankAccountsUiState
 import id.dagara.app.ui.settings.CashierDeviceUiState
-import id.dagara.app.ui.settings.DeviceSettingsForm
+import id.dagara.app.ui.settings.ScreenLockForm
+import id.dagara.app.ui.settings.ScreenLockUiState
 import id.dagara.app.ui.settings.DeviceSettingsUiState
 import id.dagara.app.ui.settings.ReceiptMediaUiState
 import id.dagara.app.ui.settings.StoreSettingsForm
@@ -73,9 +72,7 @@ class SettingsPagesUiTest {
         receiptHeader = "TB Maju Jaya",
         receiptFooter = "Terima kasih",
         taxEnabled = true,
-        npwp = "01.234.567.8-901.000",
         cashRoundingUnit = 100,
-        approvalMinutes = "5",
     ).let { StoreSettingsUiState(isLoading = false, isLoaded = true, form = it, saved = it, businessName = "Maju Jaya", timezone = "Asia/Jakarta") }
 
     private val sidebar = ProdukSidebarModel(
@@ -87,7 +84,9 @@ class SettingsPagesUiTest {
     )
 
     private var deviceState by mutableStateOf(DeviceSettingsUiState(isLoaded = true))
-    private val deviceActions = DeviceSettingsActions({}, { change -> deviceState = deviceState.copy(form = deviceState.form.change()) }, {}, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {})
+    private val deviceActions = DeviceSettingsActions({}, { change -> deviceState = deviceState.copy(form = deviceState.form.change()) }, {}, {}, {}, {}, {}, {})
+    private var lockState by mutableStateOf(ScreenLockUiState(isLoaded = true))
+    private val lockActions = ScreenLockActions({}, { change -> lockState = lockState.copy(form = lockState.form.change()) }, {}, {}, { _, _, _ -> }, {})
     private val terminalActions = CashierDeviceActions({}, { _, _ -> }, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}, {}, {}, {})
     private val devices = CashierDeviceUiState(
         deviceId = "android-1a2b3c4d",
@@ -124,16 +123,20 @@ class SettingsPagesUiTest {
     )
 
     @Composable
-    private fun ColumnScope.Device(isOwner: Boolean, isTablet: Boolean, colors: DagaraColorTokens) =
-        DeviceSettingsContent(deviceState, deviceActions, isOwner, canUseBiometric = true, isTablet = isTablet, colors = colors)
+    private fun ColumnScope.Device(isOwner: Boolean, colors: DagaraColorTokens) =
+        DeviceSettingsContent(deviceState, deviceActions, isOwner, colors)
+
+    @Composable
+    private fun ColumnScope.Lock(isOwner: Boolean, isTablet: Boolean, colors: DagaraColorTokens) =
+        ScreenLockContent(lockState, lockActions, isOwner, canUseBiometric = true, isTablet = isTablet, colors = colors)
 
     // ─── Perilaku ─────────────────────────────────────────────────────────────
 
     @Test
     fun ownerBiometricNeedsAutoLockAndNeverShowsForCashier() {
-        deviceState = DeviceSettingsUiState(isLoaded = true, form = DeviceSettingsForm(autoLockMinutes = 0))
+        lockState = ScreenLockUiState(isLoaded = true, form = ScreenLockForm(autoLockMinutes = 0))
         var isOwner by mutableStateOf(true)
-        show("Perangkat & printer") { Device(isOwner, it, LightDagaraColors) }
+        show("Kunci aplikasi") { Lock(isOwner, it, LightDagaraColors) }
 
         listOf("0", "1", "5", "15").forEach { composeRule.onNodeWithTag("settings-autolock-$it").performScrollTo().assertIsDisplayed() }
         composeRule.onNodeWithTag("settings-owner-biometric-toggle").performScrollTo().assertIsNotEnabled()
@@ -147,16 +150,16 @@ class SettingsPagesUiTest {
 
     @Test
     fun hiddenAndRemovedDeviceOptionsAreNotShown() {
-        show("Perangkat & printer") { Device(isOwner = true, isTablet = it, colors = LightDagaraColors) }
+        show("Printer & pemindai") { Device(isOwner = true, colors = LightDagaraColors) }
 
-        listOf("Toleransi selisih kas", "Spooler OS").forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
+        listOf("Toleransi selisih kas", "Spooler OS", "Kunci otomatis", "HP ini").forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
         composeRule.onNodeWithTag("settings-printer-${PrinterConnectionType.SYSTEM.name}").assertIsDisplayed()
     }
 
     @Test
     fun autoPrintIsOffUntilChosenAndUnavailableForTheAndroidPrinter() {
         deviceState = DeviceSettingsUiState(isLoaded = true)
-        show("Perangkat & printer") { Device(isOwner = false, isTablet = it, colors = LightDagaraColors) }
+        show("Printer & pemindai") { Device(isOwner = false, colors = LightDagaraColors) }
         val toggle = composeRule.onNodeWithTag("settings-auto-print")
         toggle.performScrollTo().assertIsOff().performClick()
         toggle.assertIsOn()
@@ -190,8 +193,8 @@ class SettingsPagesUiTest {
     @Test
     fun supportButtonsOnlyShowWhenContactIsConfigured() {
         var contact by mutableStateOf(SupportContact(null, null))
-        show("Bantuan & dukungan") {
-            HelpContent(previewSupportInfo, contact, null, LightDagaraColors, {}, null, {}, {})
+        show("Bantuan") {
+            HelpContent(previewSupportInfo, contact, null, LightDagaraColors, {}, null, showLostPhoneTip = false, {}, {})
         }
 
         composeRule.onNodeWithTag("help-contact").assertDoesNotExist()
@@ -203,22 +206,6 @@ class SettingsPagesUiTest {
         composeRule.onNodeWithTag("help-email").assertDoesNotExist()
     }
 
-    @Test
-    fun revokingAnotherPhoneAsksFirstAndThisPhoneCannotBeRevoked() {
-        val revoked = mutableListOf<String>()
-        show("Sesi login aktif") {
-            ActiveSessionsContent(
-                ActiveSessionsUiState(isLoading = false, sessions = previewSessions), "Asia/Jakarta", LightDagaraColors, {}, { revoked += it },
-            )
-        }
-
-        composeRule.onNodeWithTag("revoke-session-fam-1").assertDoesNotExist()
-        composeRule.onNodeWithTag("revoke-session-fam-2").performScrollTo().performClick()
-        assertEquals(emptyList<String>(), revoked)
-        composeRule.onNodeWithTag("session-revoke-confirm").performClick()
-        assertEquals(listOf("fam-2"), revoked)
-    }
-
     // ─── Gambar ───────────────────────────────────────────────────────────────
 
     private fun captureIdentity(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
@@ -227,23 +214,19 @@ class SettingsPagesUiTest {
     }
 
     private fun captureDevice(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
-        show("Perangkat & printer", colors, withSidebar) { isTablet ->
-            ThisDeviceCard(devices, colors, "Asia/Jakarta", {}, "")
-            Device(isOwner = true, isTablet = isTablet, colors = colors)
-        }
+        show("Printer & pemindai", colors, withSidebar) { Device(isOwner = true, colors = colors) }
+        capture(name)
+    }
+
+    private fun captureLock(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
+        show("Kunci aplikasi", colors, withSidebar) { Lock(isOwner = true, isTablet = it, colors = colors) }
         capture(name)
     }
 
     private fun captureHelp(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
-        show("Bantuan & dukungan", colors, withSidebar) {
-            HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, {}, {}, {})
-        }
-        capture(name)
-    }
-
-    private fun captureSessions(name: String, colors: DagaraColorTokens) {
-        show("Sesi login aktif", colors) {
-            ActiveSessionsContent(ActiveSessionsUiState(isLoading = false, sessions = previewSessions), "Asia/Jakarta", colors, {}, {})
+        show("Bantuan", colors, withSidebar) {
+            HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, {}, showLostPhoneTip = true, {}, {})
+            AboutContent("1.0.0", colors, storeName = "TB Maju Jaya", terminalCode = "01")
         }
         capture(name)
     }
@@ -253,8 +236,13 @@ class SettingsPagesUiTest {
         capture(name)
     }
 
-    private fun captureRules(name: String, colors: DagaraColorTokens) {
-        show("Aturan kasir", colors) { CashierRulesContent(storeState, colors, { _, _ -> }, {}) }
+    private fun captureDiscount(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
+        show("Diskon kasir", colors, withSidebar) { CashierDiscountContent(storeState, colors, { _, _ -> }, {}) }
+        capture(name)
+    }
+
+    private fun captureRounding(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
+        show("Pembulatan tunai", colors, withSidebar) { CashRoundingContent(storeState, colors, { _, _ -> }, {}) }
         capture(name)
     }
 
@@ -265,12 +253,12 @@ class SettingsPagesUiTest {
         capture(name)
     }
 
-    private fun capturePayment(name: String, colors: DagaraColorTokens) {
+    private fun capturePayment(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
         val accounts = listOf(
             BankAccount("b1", bankName = "BCA", accountNumber = "1234567890", accountHolder = "Hendra Wijaya"),
             BankAccount("b2", bankName = "Mandiri", accountNumber = "9876543210", accountHolder = "Hendra Wijaya", showOnReceipt = false),
         )
-        show("Pembayaran", colors) {
+        show("Cara bayar", colors, withSidebar) {
             QrisContent(ReceiptMediaUiState(isLoaded = true), ImageActions({}, {}), {}, colors)
             BankAccountsContent(
                 BankAccountsUiState(isLoading = false, accounts = accounts),
@@ -280,8 +268,8 @@ class SettingsPagesUiTest {
         capture(name)
     }
 
-    private fun captureCashierDevices(name: String, colors: DagaraColorTokens) {
-        show("Perangkat kasir", colors) { CashierDevicesContent(devices, terminalActions, it, "Asia/Jakarta", colors) }
+    private fun captureCashierDevices(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
+        show("HP kasir", colors, withSidebar) { CashierDevicesContent(devices, terminalActions, it, "Asia/Jakarta", colors) }
         capture(name)
     }
 
@@ -289,8 +277,10 @@ class SettingsPagesUiTest {
     @Test fun identitasHpGelap() = captureIdentity("identitas_hp_gelap", DarkDagaraColors)
     @Test fun pajakHpTerang() = captureTax("pajak_hp_terang", LightDagaraColors)
     @Test fun pajakHpGelap() = captureTax("pajak_hp_gelap", DarkDagaraColors)
-    @Test fun aturanHpTerang() = captureRules("aturan_hp_terang", LightDagaraColors)
-    @Test fun aturanHpGelap() = captureRules("aturan_hp_gelap", DarkDagaraColors)
+    @Test fun diskonHpTerang() = captureDiscount("diskon_hp_terang", LightDagaraColors)
+    @Test fun diskonHpGelap() = captureDiscount("diskon_hp_gelap", DarkDagaraColors)
+    @Test fun pembulatanHpTerang() = captureRounding("pembulatan_hp_terang", LightDagaraColors)
+    @Test fun pembulatanHpGelap() = captureRounding("pembulatan_hp_gelap", DarkDagaraColors)
     @Test fun strukHpTerang() = captureReceipt("struk_hp_terang", LightDagaraColors)
     @Test fun strukHpGelap() = captureReceipt("struk_hp_gelap", DarkDagaraColors)
     @Test fun pembayaranHpTerang() = capturePayment("pembayaran_hp_terang", LightDagaraColors)
@@ -299,12 +289,20 @@ class SettingsPagesUiTest {
     @Test fun perangkatKasirHpGelap() = captureCashierDevices("perangkat_kasir_hp_gelap", DarkDagaraColors)
     @Test fun printerHpTerang() = captureDevice("printer_hp_terang", LightDagaraColors)
     @Test fun printerHpGelap() = captureDevice("printer_hp_gelap", DarkDagaraColors)
-    @Test fun sesiHpTerang() = captureSessions("sesi_hp_terang", LightDagaraColors)
-    @Test fun sesiHpGelap() = captureSessions("sesi_hp_gelap", DarkDagaraColors)
+    @Test fun kunciHpTerang() = captureLock("kunci_hp_terang", LightDagaraColors)
+    @Test fun kunciHpGelap() = captureLock("kunci_hp_gelap", DarkDagaraColors)
     @Test fun bantuanHpTerang() = captureHelp("bantuan_hp_terang", LightDagaraColors)
     @Test fun bantuanHpGelap() = captureHelp("bantuan_hp_gelap", DarkDagaraColors)
 
     @Test @Config(qualifiers = TABLET) fun identitasTablet() = captureIdentity("identitas_tablet_terang", LightDagaraColors, withSidebar = true)
     @Test @Config(qualifiers = TABLET) fun printerTablet() = captureDevice("printer_tablet_gelap", DarkDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun diskonTabletTerang() = captureDiscount("diskon_tablet_terang", LightDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun diskonTabletGelap() = captureDiscount("diskon_tablet_gelap", DarkDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun pembulatanTabletTerang() = captureRounding("pembulatan_tablet_terang", LightDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun pembulatanTabletGelap() = captureRounding("pembulatan_tablet_gelap", DarkDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun perangkatKasirTabletTerang() = captureCashierDevices("perangkat_kasir_tablet_terang", LightDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun perangkatKasirTabletGelap() = captureCashierDevices("perangkat_kasir_tablet_gelap", DarkDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun pembayaranTabletTerang() = capturePayment("pembayaran_tablet_terang", LightDagaraColors, withSidebar = true)
+    @Test @Config(qualifiers = TABLET) fun pembayaranTabletGelap() = capturePayment("pembayaran_tablet_gelap", DarkDagaraColors, withSidebar = true)
     @Test @Config(qualifiers = TABLET) fun bantuanTablet() = captureHelp("bantuan_tablet_terang", LightDagaraColors, withSidebar = true)
 }

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppRoute
 import id.dagara.app.ui.help.AboutContent
@@ -42,10 +43,10 @@ internal class KasirPengaturanScreenshotTest(private val ukuran: String, private
         val dibuka = mutableListOf<AppRoute>()
         rule.potretKasir(
             "pengaturan", ukuran, layar, gelap,
-            KasirSidebarSignals(outletName = "Pusat", isPrinterConfigured = false, unsentCount = 3, sync = KasirSyncNotice("Belum terkirim (3)", KasirSyncStatus.BELUM_TERKIRIM)),
+            KasirSidebarSignals(outletName = "Pusat", isPrinterConfigured = false, device = DevicePreferences(), unsentCount = 3, sync = KasirSyncNotice("Belum terkirim (3)", KasirSyncStatus.BELUM_TERKIRIM)),
         ) { KasirPengaturanRoute(kasir, onBack = {}, onOpen = { dibuka += it }, onLogout = {}) }
 
-        rule.onNodeWithText("Atur").assertIsDisplayed()
+        rule.onNodeWithText("Belum diatur").assertIsDisplayed()
         KasirPengaturanItem.entries.forEach { rule.onNodeWithTag("kasir-pengaturan-${it.name}").performScrollTo().performClick() }
         assertEquals(KasirPengaturanItem.entries.map { it.route }, dibuka)
     }
@@ -53,11 +54,12 @@ internal class KasirPengaturanScreenshotTest(private val ukuran: String, private
     @Test
     fun `bantuan dan tentang menjadi satu halaman`() {
         rule.potretKasir("bantuan", ukuran, layar, gelap) { colors ->
-            SettingsPageFrame("Bantuan & tentang", sidebar = null, colors = colors, onBack = {}, kasir = pengguna) {
-                HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, null, {}, {})
+            SettingsPageFrame("Bantuan", sidebar = null, colors = colors, onBack = {}, kasir = pengguna) {
+                HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, null, showLostPhoneTip = false, {}, {})
                 AboutContent("1.0.0", colors, storeName = "Toko Bangunan Demo · Pusat", terminalCode = "04")
             }
         }
+        rule.onNodeWithTag("help-lost-phone").assertDoesNotExist()
         rule.onNodeWithTag("about-version").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Toko Bangunan Demo · Pusat").performScrollTo().assertIsDisplayed()
     }
@@ -66,8 +68,8 @@ internal class KasirPengaturanScreenshotTest(private val ukuran: String, private
     fun profil() = rule.potretKasir("profil", ukuran, layar, gelap) { colors ->
         KasirSettingsShell(pengguna, colors) {
             ProfileScreen(
-                model = ProfileScreenUiModel("Budi Santoso", "KASIR", username = "budi", userId = "KSR-213", storeName = "Toko Bangunan Demo"),
-                onBack = {}, onEditProfileClick = null, onCopyUserId = {}, onChangePasswordClick = {}, onChangePinClick = {}, onLogoutClick = {},
+                model = ProfileScreenUiModel("Budi Santoso", "KASIR", username = "budi", storeName = "Toko Bangunan Demo"),
+                onBack = {}, onEditProfileClick = null, onChangePasswordClick = {}, onChangePinClick = {}, onLogoutClick = {},
                 colors = colors,
             )
         }

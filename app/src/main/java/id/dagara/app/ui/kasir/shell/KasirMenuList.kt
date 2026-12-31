@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -26,16 +27,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
 import id.dagara.app.ui.dashboard.owner.berandaTextStyle
 import id.dagara.app.ui.theme.DagaraColorTokens
 
-/** Tanda kecil di kanan baris, misalnya "Tersinkron" atau "Atur". */
+/** Nilai atau status di kanan baris, misalnya "5 menit" atau "3 belum terkirim". */
 @Immutable
 internal data class KasirRowStatus(val label: String, val tone: Tone) {
-    enum class Tone { OK, WARNING, DANGER, MUTED }
+    /** [PLAIN] = nilai biasa, tanpa titik. */
+    enum class Tone { PLAIN, OK, WARNING, DANGER, MUTED }
 }
 
 @Immutable
@@ -102,11 +106,18 @@ private fun KasirMenuRow(entry: KasirMenuEntry, colors: DagaraColorTokens) {
 @Composable
 private fun StatusMark(status: KasirRowStatus, colors: DagaraColorTokens) {
     val (dot, text) = status.tone.colors(colors)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(modifier = Modifier.size(6.dp).background(dot, CircleShape))
+    Row(
+        modifier = Modifier.widthIn(max = 132.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (status.tone != KasirRowStatus.Tone.PLAIN) Box(modifier = Modifier.size(6.dp).background(dot, CircleShape))
         Text(
             text = status.label,
-            style = berandaTextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = text),
+            style = berandaTextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = text)
+                .copy(textAlign = TextAlign.End),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -116,5 +127,5 @@ private fun KasirRowStatus.Tone.colors(colors: DagaraColorTokens): Pair<Color, C
     KasirRowStatus.Tone.OK -> colors.hijau to colors.hijau
     KasirRowStatus.Tone.WARNING -> colors.titikLonceng to colors.teksPeringatan
     KasirRowStatus.Tone.DANGER -> colors.merah to colors.merah
-    KasirRowStatus.Tone.MUTED -> colors.teksKedua to colors.teksKedua
+    KasirRowStatus.Tone.PLAIN, KasirRowStatus.Tone.MUTED -> colors.teksKedua to colors.teksKedua
 }

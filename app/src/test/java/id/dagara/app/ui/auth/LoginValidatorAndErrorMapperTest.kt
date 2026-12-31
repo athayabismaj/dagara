@@ -7,7 +7,6 @@ import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.remote.ApiEnvelope
 import id.dagara.app.data.remote.ApiErrorCodes
-import id.dagara.app.data.remote.TenantOption
 import id.dagara.app.data.remote.dto.AuthDataDto
 import id.dagara.app.data.remote.dto.AuthMembershipDto
 import id.dagara.app.data.remote.dto.AuthTenantDto
@@ -15,7 +14,6 @@ import id.dagara.app.data.remote.dto.AuthUserDto
 import id.dagara.app.data.remote.dto.CashierLoginRequestDto
 import id.dagara.app.data.remote.dto.ChangePasswordRequestDto
 import id.dagara.app.data.remote.dto.ChangePinRequestDto
-import id.dagara.app.data.remote.dto.DeviceSessionDto
 import id.dagara.app.data.remote.dto.ForgotPasswordDataDto
 import id.dagara.app.data.remote.dto.ForgotPasswordRequestDto
 import id.dagara.app.data.remote.dto.LogoutRequestDto
@@ -271,7 +269,6 @@ private class StubSuccessAuthApi : AuthApi {
     override suspend fun getOwnerTenants(): Response<ApiEnvelope<JsonElement>> = error("unused")
     override suspend fun switchTenant(request: SwitchTenantRequestDto): Response<ApiEnvelope<AuthDataDto>> = error("unused")
     override suspend fun logout(request: LogoutRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
-    override suspend fun logoutAll(): Response<ApiEnvelope<JsonObject>> = error("unused")
     override suspend fun getMe(): Response<ApiEnvelope<MeDataDto>> = error("unused")
     override suspend fun unlock(request: UnlockRequestDto): Response<ApiEnvelope<UnlockDataDto>> = error("unused")
     override suspend fun changeMyPassword(request: ChangePasswordRequestDto): Response<ApiEnvelope<JsonElement>> = error("unused")
@@ -282,6 +279,4 @@ private class StubSuccessAuthApi : AuthApi {
     override suspend fun resetPinWithCode(request: id.dagara.app.data.remote.dto.ResetPinWithCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ResetPinWithCodeDataDto>> = error("unused")
     override suspend fun forgotPassword(request: ForgotPasswordRequestDto): Response<ApiEnvelope<ForgotPasswordDataDto>> = error("unused")
     override suspend fun resetPasswordWithOtp(request: ResetPasswordOtpRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
-    override suspend fun getSessions(): Response<ApiEnvelope<List<DeviceSessionDto>>> = error("unused")
-    override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> = error("unused")
 }

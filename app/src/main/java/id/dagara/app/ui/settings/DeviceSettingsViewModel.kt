@@ -5,8 +5,6 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import id.dagara.app.data.auth.PinUnlockService
-import id.dagara.app.data.local.database.AutoLockPolicy
 import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.model.StoreSettings
@@ -14,12 +12,7 @@ import id.dagara.app.data.printer.PrinterConnectionType
 import id.dagara.app.data.printer.PrinterDeviceItem
 import id.dagara.app.data.printer.PrinterResult
 import id.dagara.app.data.printer.ThermalPrinterManager
-import id.dagara.app.data.repository.AuthRepository
-import id.dagara.app.data.repository.PinUnlockResult
-import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.data.session.IdleLockTracker
 import id.dagara.app.data.sync.runSuspendCatching
-import id.dagara.app.data.validation.CredentialValidator
 import id.dagara.app.ui.barcode.BarcodeFeedbackHelper
 import id.dagara.app.ui.common.viewModelFactory
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,15 +20,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-/** Yang dibutuhkan untuk memastikan PIN akun sebelum kunci layar dinyalakan. */
-internal data class SettingsPinLockDeps(
-    val pinUnlockService: PinUnlockService? = null,
-    val authRepository: AuthRepository? = null,
-    val idleLockTracker: IdleLockTracker? = null,
-    val isPinConfirmedProvider: (suspend () -> Boolean)? = null,
-    val markPinConfirmedAction: (suspend () -> Unit)? = null,
-)
 
 internal data class DeviceSettingsForm(
     val paperSize: String = "58mm",
@@ -47,14 +31,10 @@ internal data class DeviceSettingsForm(
     val openCashDrawer: Boolean = false,
     val scannerSound: Boolean = true,
     val scannerVibrate: Boolean = true,
-    val autoLockMinutes: Int = 5,
-    val ownerBiometricUnlock: Boolean = false,
 ) {
     fun samePrinterAs(other: DeviceSettingsForm): Boolean =
         connectionType == other.connectionType && printerAddress == other.printerAddress && paperSize == other.paperSize
 }
-
-internal data class ScreenLockPinUiState(val isSubmitting: Boolean = false, val error: String? = null)
 
 internal data class DeviceSettingsUiState(
     val isLoaded: Boolean = false,
@@ -64,22 +44,17 @@ internal data class DeviceSettingsUiState(
     val availablePrinters: List<PrinterDeviceItem> = emptyList(),
     val isScanningPrinters: Boolean = false,
     val isTesting: Boolean = false,
-    /** Terisi saat kunci layar dinyalakan tetapi PIN akun belum dipastikan. */
-    val pinSetup: ScreenLockPinUiState? = null,
     val error: String? = null,
     val isSaved: Boolean = false,
 ) {
     val hasChanges: Boolean get() = form != saved
 }
 
-/** Pengaturan yang hanya berlaku di HP ini: printer, pemindai, dan kunci layar. */
+/** Pengaturan yang hanya berlaku di HP ini: printer dan pemindai. */
 internal class DeviceSettingsViewModel(
     private val localSettings: LocalAppSettingsDataSource,
     private val printerManager: ThermalPrinterManager,
-    private val userRole: String?,
-    private val pinLock: SettingsPinLockDeps,
 ) : ViewModel() {
-    private val isOwner = userRole?.trim().equals("OWNER", ignoreCase = true)
     private val _uiState = MutableStateFlow(DeviceSettingsUiState())
     val uiState: StateFlow<DeviceSettingsUiState> = _uiState.asStateFlow()
 
@@ -89,9 +64,9 @@ internal class DeviceSettingsViewModel(
 
     fun load() {
         viewModelScope.launch {
-            val preferences = runSuspendCatching { localSettings.getDevicePreferences(role = userRole) }.getOrNull()
+            val preferences = runSuspendCatching { localSettings.getDevicePreferences() }.getOrNull()
             if (preferences == null) {
-                _uiState.update { it.copy(error = "Pengaturan perangkat gagal dimuat. Coba lagi.") }
+                _uiState.update { it.copy(error = "Pengaturan printer gagal dimuat. Coba lagi.") }
                 return@launch
             }
             applyScannerFeedback(preferences)
@@ -100,13 +75,8 @@ internal class DeviceSettingsViewModel(
         }
     }
 
-    fun edit(change: DeviceSettingsForm.() -> DeviceSettingsForm) {
-        _uiState.update { state ->
-            val form = state.form.change()
-            val biometric = form.ownerBiometricUnlock && isOwner && form.autoLockMinutes > 0
-            state.copy(form = form.copy(ownerBiometricUnlock = biometric), error = null)
-        }
-    }
+    fun edit(change: DeviceSettingsForm.() -> DeviceSettingsForm) =
+        _uiState.update { it.copy(form = it.form.change(), error = null) }
 
     fun selectPrinter(device: PrinterDeviceItem) = edit { copy(printerAddress = device.address, printerName = device.name) }
 
@@ -118,70 +88,7 @@ internal class DeviceSettingsViewModel(
     fun save() {
         val state = _uiState.value
         if (!state.isLoaded || state.isSaving) return
-        if (state.form.autoLockMinutes !in AutoLockPolicy.ALLOWED_MINUTES) {
-            _uiState.update { it.copy(error = "Pilih durasi kunci otomatis: Mati, 1, 5, atau 15 menit.") }
-            return
-        }
-        val turnsLockOn = state.form.autoLockMinutes > 0 && state.saved.autoLockMinutes == 0
-        viewModelScope.launch {
-            val isPinConfirmed = pinLock.isPinConfirmedProvider
-            if (turnsLockOn && isPinConfirmed != null && !runSuspendCatching { isPinConfirmed() }.getOrDefault(true)) {
-                _uiState.update { it.copy(pinSetup = ScreenLockPinUiState(), error = null) }
-                return@launch
-            }
-            persist()
-        }
-    }
-
-    fun cancelPinSetup() = _uiState.update { state ->
-        val savedMinutes = state.saved.autoLockMinutes
-        state.copy(
-            pinSetup = null,
-            form = state.form.copy(
-                autoLockMinutes = savedMinutes,
-                ownerBiometricUnlock = state.form.ownerBiometricUnlock && savedMinutes > 0,
-            ),
-        )
-    }
-
-    fun createPin(currentPassword: String, newPin: String, confirmPin: String) {
-        val formatMessage = "PIN baru harus terdiri dari ${CredentialValidator.PIN_EXACT_LENGTH} digit angka."
-        val problem = when {
-            currentPassword.isBlank() -> "Kata sandi saat ini wajib diisi."
-            else -> CredentialValidator.validateNewPin(pin = newPin, requiredMessage = formatMessage, formatMessage = formatMessage)
-                ?: "Konfirmasi PIN tidak cocok.".takeIf { newPin != confirmPin }
-        }
-        val authRepository = pinLock.authRepository
-        when {
-            problem != null -> showPinError(problem)
-            authRepository == null -> showPinError("PIN belum bisa dibuat di perangkat ini.")
-            else -> submitPin {
-                when (val result = authRepository.resetPinWithPassword(currentPassword, newPin)) {
-                    is RepositoryResult.Success -> null
-                    else -> result.settingsError("Gagal menyimpan PIN. Periksa internet.")
-                }
-            }
-        }
-    }
-
-    fun verifyExistingPin(pin: String) {
-        val service = pinLock.pinUnlockService
-        when {
-            !CredentialValidator.isValidPin(pin) -> showPinError(
-                "PIN harus terdiri dari ${CredentialValidator.PIN_MIN_LENGTH} sampai ${CredentialValidator.PIN_MAX_LENGTH} digit angka.",
-            )
-            service == null -> showPinError("PIN belum bisa diperiksa di perangkat ini.")
-            else -> submitPin {
-                when (val result = service.unlock(pin)) {
-                    is RepositoryResult.Success -> when (val outcome = result.data) {
-                        PinUnlockResult.Unlocked -> null
-                        is PinUnlockResult.Failed -> outcome.message
-                        is PinUnlockResult.ForceLogout -> outcome.message
-                    }
-                    else -> result.settingsError("Verifikasi PIN gagal karena internet bermasalah.")
-                }
-            }
-        }
+        viewModelScope.launch { persist(state.form) }
     }
 
     fun scanPrinters(context: Context) {
@@ -259,44 +166,17 @@ internal class DeviceSettingsViewModel(
         }
     }
 
-    private fun showPinError(message: String) =
-        _uiState.update { it.copy(pinSetup = it.pinSetup?.copy(isSubmitting = false, error = message)) }
-
-    /** [action] mengembalikan pesan galat, atau `null` bila PIN sudah dipastikan. */
-    private fun submitPin(action: suspend () -> String?) {
-        val setup = _uiState.value.pinSetup ?: return
-        if (setup.isSubmitting) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(pinSetup = ScreenLockPinUiState(isSubmitting = true)) }
-            val problem = action()
-            if (problem != null) {
-                showPinError(problem)
-                return@launch
-            }
-            runSuspendCatching { pinLock.markPinConfirmedAction?.invoke() }
-            persist()
-        }
-    }
-
-    private suspend fun persist() {
+    private suspend fun persist(form: DeviceSettingsForm) {
         _uiState.update { it.copy(isSaving = true, error = null) }
-        val form = _uiState.value.form
         val saved = runSuspendCatching {
-            val preferences = form.applyTo(localSettings.getDevicePreferences(role = userRole))
-            localSettings.setDevicePreferences(preferences)
-            preferences
+            form.applyTo(localSettings.getDevicePreferences()).also { localSettings.setPrinterPreferences(it) }
         }.getOrNull()
         if (saved == null) {
-            _uiState.update { it.copy(isSaving = false, pinSetup = null, error = "Pengaturan perangkat gagal disimpan. Coba lagi.") }
+            _uiState.update { it.copy(isSaving = false, error = "Pengaturan printer gagal disimpan. Coba lagi.") }
             return
         }
-        if (saved.autoLockMinutes > 0) {
-            runSuspendCatching { pinLock.idleLockTracker?.markSessionActiveNow() }
-        }
         applyScannerFeedback(saved)
-        _uiState.update {
-            it.copy(isSaving = false, pinSetup = null, saved = form, isSaved = true)
-        }
+        _uiState.update { it.copy(isSaving = false, saved = form, isSaved = true) }
     }
 
     private fun applyScannerFeedback(preferences: DevicePreferences) {
@@ -315,8 +195,6 @@ internal class DeviceSettingsViewModel(
         openCashDrawer = openCashDrawer,
         scannerSound = scannerSoundFeedback,
         scannerVibrate = scannerVibrateFeedback,
-        autoLockMinutes = autoLockMinutes,
-        ownerBiometricUnlock = isOwner && ownerBiometricUnlock && autoLockMinutes > 0,
     )
 
     /** Menyalin dari nilai tersimpan supaya pengaturan yang tidak tampil di halaman ini tidak berubah. */
@@ -330,18 +208,12 @@ internal class DeviceSettingsViewModel(
         openCashDrawer = openCashDrawer,
         scannerSoundFeedback = scannerSound,
         scannerVibrateFeedback = scannerVibrate,
-        autoLockMinutes = autoLockMinutes,
-        ownerBiometricUnlock = ownerBiometricUnlock,
     )
 
     companion object {
         fun factory(
             localSettings: LocalAppSettingsDataSource,
             printerManager: ThermalPrinterManager,
-            userRole: String?,
-            pinLock: SettingsPinLockDeps,
-        ): ViewModelProvider.Factory = viewModelFactory {
-            DeviceSettingsViewModel(localSettings, printerManager, userRole, pinLock)
-        }
+        ): ViewModelProvider.Factory = viewModelFactory { DeviceSettingsViewModel(localSettings, printerManager) }
     }
 }

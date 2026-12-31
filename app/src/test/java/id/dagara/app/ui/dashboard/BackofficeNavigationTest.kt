@@ -1,34 +1,14 @@
 package id.dagara.app.ui.dashboard
 
-import id.dagara.app.R
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.backofficeHeaderSubtitle
 import id.dagara.app.ui.dashboard.admin.backofficeHeaderTitle
 import id.dagara.app.ui.dashboard.admin.backofficeSection
 import id.dagara.app.ui.dashboard.admin.isBackofficeRootDestination
-import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BackofficeNavigationTest {
-    @Test
-    fun `phone keeps bottom navigation in portrait and landscape`() {
-        assertEquals(BackofficeNavigationMode.BOTTOM_BAR, backofficeNavigationMode(411f, 914f))
-        assertEquals(BackofficeNavigationMode.BOTTOM_BAR, backofficeNavigationMode(914f, 411f))
-    }
-
-    @Test
-    fun `tablet uses rail or drawer according to available width`() {
-        assertEquals(BackofficeNavigationMode.RAIL, backofficeNavigationMode(800f, 1280f))
-        assertEquals(BackofficeNavigationMode.DRAWER, backofficeNavigationMode(1280f, 800f))
-    }
-
-    @Test
-    fun `tablet navigation stays compact`() {
-        assertEquals(76.dp, OwnerCompactSidebarWidth)
-        assertEquals(204.dp, OwnerExpandedSidebarWidth)
-    }
-
     @Test
     fun `owner sidebar can collapse and expand`() {
         val state = BackofficeSidebarState()
@@ -40,20 +20,8 @@ class BackofficeNavigationTest {
     }
 
     @Test
-    fun `navigation exposes exactly four daily work sections`() {
-        assertEquals(
-            listOf(R.string.nav_home, R.string.nav_transactions, R.string.nav_finance, R.string.nav_stock),
-            visibleBackofficeSections("OWNER").map(BackofficeSection::labelRes)
-        )
-    }
-
-    @Test
-    fun `owner persona is explicit while non-owner receives no backoffice sections`() {
-        assertEquals(listOf(BackofficeSection.HOME, BackofficeSection.TRANSACTIONS, BackofficeSection.FINANCE,
-            BackofficeSection.STOCK), visibleBackofficeSections("OWNER"))
-        assertEquals(emptyList<BackofficeSection>(), visibleBackofficeSections("ADMIN"))
-        assertEquals(visibleBackofficeSections("OWNER"), visibleBackofficeSections(" owner "))
-        assertEquals(emptyList<BackofficeSection>(), visibleBackofficeSections("KASIR"))
+    fun `owner persona is explicit`() {
+        assertEquals(true, isOwnerPersona(" Owner "))
         assertEquals(false, isOwnerPersona("ADMIN"))
         assertEquals(false, isOwnerPersona("KASIR"))
     }
@@ -70,12 +38,6 @@ class BackofficeNavigationTest {
         assertEquals(BackofficeSection.MENU, AdminDestination.ExportData.backofficeSection("OWNER"))
         assertEquals(BackofficeSection.MENU, AdminDestination.Profile.backofficeSection("OWNER"))
         assertEquals(BackofficeSection.MENU, AdminDestination.Quotations.backofficeSection("OWNER"))
-    }
-
-    @Test
-    fun `role labels use simple Indonesian terms`() {
-        assertEquals("Pemilik", "owner".toBackofficeRoleLabel())
-        assertEquals("Kasir", "cashier".toBackofficeRoleLabel())
     }
 
     @Test

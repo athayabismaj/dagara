@@ -2,6 +2,7 @@ package id.dagara.app.ui.settings
 
 import id.dagara.app.data.auth.PinUnlockService
 import id.dagara.app.data.local.dao.AppSettingDao
+import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.local.entity.AppSettingEntity
 import id.dagara.app.data.model.AuthenticatedSession
@@ -81,9 +82,8 @@ class PinLockPolicySettingsAndOnDemandSetupTest {
             bootCountProvider = { 1L },
             ioDispatcher = testDispatcher,
         )
-        val viewModel = DeviceSettingsViewModel(
+        val viewModel = ScreenLockViewModel(
             localSettings = dataSource,
-            printerManager = ThermalPrinterManager(dataSource),
             userRole = "OWNER",
             pinLock = SettingsPinLockDeps(
                 authRepository = fakeAuthRepo,
@@ -122,31 +122,49 @@ class PinLockPolicySettingsAndOnDemandSetupTest {
         assertEquals(25_000L, dataSource.getIdleActivitySnapshot()?.elapsedMillis)
     }
 
+    /** HP dipakai bergantian: kasir mengatur printer, kunci dan sidik jari pemilik tidak boleh ikut berubah. */
     @Test
-    fun saveKeepsPreferencesThatAreNotShown() = runTest(testDispatcher) {
+    fun savingThePrinterLeavesTheLockAlone() = runTest(testDispatcher) {
         val dataSource = LocalAppSettingsDataSource(FakePolicySettingDao())
-        dataSource.setDevicePreferences(dataSource.getDevicePreferences().copy(scannerSoundFeedback = false))
-        val viewModel = DeviceSettingsViewModel(
-            localSettings = dataSource,
-            printerManager = ThermalPrinterManager(dataSource),
-            userRole = "KASIR",
-            pinLock = SettingsPinLockDeps(),
-        )
+        val viewModel = DeviceSettingsViewModel(dataSource, ThermalPrinterManager(dataSource))
         advanceUntilIdle()
 
-        viewModel.edit { copy(paperSize = "80mm", ownerBiometricUnlock = true) }
+        viewModel.edit { copy(paperSize = "80mm", scannerSound = false) }
         viewModel.save()
         advanceUntilIdle()
+        assertEquals("80mm", dataSource.getDevicePreferences().paperSize)
+        assertFalse(dataSource.getDevicePreferences().scannerSoundFeedback)
+        assertFalse("Cetak otomatis tidak menyala tanpa dipilih", dataSource.getDevicePreferences().autoPrintReceipt)
+        assertEquals("Nilai bawaan pemilik tetap Mati", 0, dataSource.getEffectiveAutoLockMinutes("OWNER"))
+        assertEquals("Nilai bawaan kasir tetap 5 menit", 5, dataSource.getEffectiveAutoLockMinutes("KASIR"))
 
-        val saved = dataSource.getDevicePreferences()
-        assertEquals("80mm", saved.paperSize)
-        assertFalse(saved.scannerSoundFeedback)
-        assertFalse("Cetak otomatis tidak menyala tanpa dipilih", saved.autoPrintReceipt)
+        dataSource.setScreenLock(autoLockMinutes = 15, ownerBiometricUnlock = true)
         viewModel.edit { copy(autoPrintReceipt = true) }
         viewModel.save()
         advanceUntilIdle()
         assertTrue(dataSource.getDevicePreferences().autoPrintReceipt)
-        assertFalse("Buka dengan sidik jari hanya untuk pemilik", saved.ownerBiometricUnlock)
+        assertEquals(15, dataSource.getEffectiveAutoLockMinutes("KASIR"))
+        assertTrue(dataSource.getOwnerBiometricUnlock())
+        assertFalse(viewModel.uiState.value.hasChanges)
+    }
+
+    @Test
+    fun savingTheLockLeavesThePrinterAloneAndCashierCannotTouchTheOwnersFingerprint() = runTest(testDispatcher) {
+        val dataSource = LocalAppSettingsDataSource(FakePolicySettingDao())
+        val printer = DevicePreferences(
+            paperSize = "80mm", printerBluetoothAddress = "00:11", printerBluetoothName = "Epson", scannerSoundFeedback = false,
+        )
+        dataSource.setPrinterPreferences(printer)
+        dataSource.setScreenLock(autoLockMinutes = 5, ownerBiometricUnlock = true)
+        val viewModel = ScreenLockViewModel(dataSource, "KASIR", SettingsPinLockDeps())
+        advanceUntilIdle()
+        assertFalse("Sidik jari tidak tampil untuk kasir", viewModel.uiState.value.form.ownerBiometricUnlock)
+
+        viewModel.edit { copy(autoLockMinutes = 1) }
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(printer.copy(autoLockMinutes = 1, ownerBiometricUnlock = true), dataSource.getDevicePreferences())
         assertFalse(viewModel.uiState.value.hasChanges)
     }
 
@@ -163,9 +181,8 @@ class PinLockPolicySettingsAndOnDemandSetupTest {
             override suspend fun readActiveLockout(): PinUnlockResult.Failed? = null
             override fun clearOfflineState() = Unit
         }
-        val viewModel = DeviceSettingsViewModel(
+        val viewModel = ScreenLockViewModel(
             localSettings = dataSource,
-            printerManager = ThermalPrinterManager(dataSource),
             userRole = "OWNER",
             pinLock = SettingsPinLockDeps(
                 pinUnlockService = fakePinService,
@@ -307,7 +324,6 @@ private class FakeLoginAuthApi : AuthApi {
     override suspend fun getOwnerTenants(): Response<ApiEnvelope<JsonElement>> = error("unused")
     override suspend fun switchTenant(request: id.dagara.app.data.remote.dto.SwitchTenantRequestDto): Response<ApiEnvelope<AuthDataDto>> = error("unused")
     override suspend fun logout(request: id.dagara.app.data.remote.dto.LogoutRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
-    override suspend fun logoutAll(): Response<ApiEnvelope<JsonObject>> = error("unused")
     override suspend fun unlock(request: UnlockRequestDto): Response<ApiEnvelope<UnlockDataDto>> =
         Response.success(ApiEnvelope(data = UnlockDataDto(valid = true, attemptsLeft = 5)))
     override suspend fun resetOwnerPin(request: ResetOwnerPinRequestDto): Response<ApiEnvelope<JsonObject>> =
@@ -317,8 +333,6 @@ private class FakeLoginAuthApi : AuthApi {
     override suspend fun verifyPinResetCode(request: id.dagara.app.data.remote.dto.VerifyPinResetCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.VerifyPinResetCodeDataDto>> = error("unused")
     override suspend fun resetPinWithCode(request: id.dagara.app.data.remote.dto.ResetPinWithCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ResetPinWithCodeDataDto>> = error("unused")
     override suspend fun resetPasswordWithOtp(request: id.dagara.app.data.remote.dto.ResetPasswordOtpRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
-    override suspend fun getSessions(): Response<ApiEnvelope<List<id.dagara.app.data.remote.dto.DeviceSessionDto>>> = error("unused")
-    override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> = error("unused")
     override suspend fun getMe(): Response<ApiEnvelope<MeDataDto>> =
         Response.success(
             ApiEnvelope(

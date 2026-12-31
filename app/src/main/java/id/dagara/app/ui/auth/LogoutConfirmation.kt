@@ -56,11 +56,3 @@ internal fun LogoutConfirmation(
         ),
     )
 }
-
-/** Pesan sebelum mengakhiri semua sesi akun ini. [unsentCount] = data belum terkirim di HP ini. */
-internal fun logoutAllDevicesMessage(unsentCount: Int): String = buildString {
-    append("Semua HP yang masuk ke akun ini, termasuk HP ini, harus masuk lagi. ")
-    append("HP lain mungkin masih menyimpan transaksi yang belum terkirim. ")
-    append("Datanya tidak terhapus dan bisa dikirim setelah kasirnya masuk lagi di HP itu.")
-    if (unsentCount > 0) append(" HP ini punya $unsentCount data belum terkirim. Sebaiknya kirim dulu.")
-}

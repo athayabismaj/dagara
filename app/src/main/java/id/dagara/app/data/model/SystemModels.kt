@@ -64,6 +64,8 @@ data class StoreSettings(
 /**
  * Perubahan pengaturan toko. `null` = kolom tidak diubah, `""` = kolom dikosongkan.
  * Tiap halaman hanya mengisi kolom miliknya supaya tidak menimpa perubahan dari halaman atau HP lain.
+ * NPWP, masa berlaku PIN offline, dan batas waktu persetujuan tidak bisa diubah dari aplikasi: nilai di server
+ * dikirim kembali apa adanya.
  */
 data class UpdateStoreSettingsCommand(
     val storeName: String? = null,
@@ -78,11 +80,8 @@ data class UpdateStoreSettingsCommand(
     val taxRate: BigDecimal? = null,
     val taxMode: String? = null,
     val taxLabel: String? = null,
-    val storeNpwp: String? = null,
     val cashRoundingUnit: Int? = null,
     val cashRoundingRule: String? = null,
-    val offlinePinValidDays: Int? = null,
-    val managerApprovalTtlMinutes: Int? = null,
 ) {
     /** Kolom milik outlet (`PUT /outlets/{id}`). */
     val changesOutlet: Boolean
@@ -93,7 +92,7 @@ data class UpdateStoreSettingsCommand(
     /** Kolom milik usaha (`PUT /settings`). */
     val changesBusiness: Boolean
         get() = listOf(
-            cashierDiscountLimitPercent, taxEnabled, taxRate, taxMode, taxLabel, storeNpwp,
-            cashRoundingUnit, cashRoundingRule, offlinePinValidDays, managerApprovalTtlMinutes,
+            cashierDiscountLimitPercent, taxEnabled, taxRate, taxMode, taxLabel,
+            cashRoundingUnit, cashRoundingRule,
         ).any { it != null }
 }

@@ -1,8 +1,5 @@
 package id.dagara.app.ui.settings
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -30,9 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,7 +35,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.dagara.app.BuildConfig
 import id.dagara.app.DagaraApplication
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.auth.ASK_OWNER_NOTIF
@@ -90,7 +83,6 @@ import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.DagaraSystemBarAppearance
 import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.rememberDagaraColors
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -157,20 +149,10 @@ internal fun ProfileRoute(
 
     var activeSheet by remember { mutableStateOf<ProfileCredentialSheet?>(null) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
-    var isCopiedIconActive by remember { mutableStateOf(false) }
-    var copySequence by remember { mutableIntStateOf(0) }
     val notifCenter = LocalNotifCenter.current
     var forgotPinFailure by remember { mutableStateOf<String?>(null) }
 
     NotifOnce(Unit.takeIf { pinWasReset }, onPinResetShown) { PIN_SAVED }
-
-    LaunchedEffect(copySequence) {
-        if (copySequence > 0) {
-            isCopiedIconActive = true
-            delay(1_500L)
-            isCopiedIconActive = false
-        }
-    }
 
     LaunchedEffect(uiState.passwordChanged) {
         if (uiState.passwordChanged) {
@@ -222,25 +204,13 @@ internal fun ProfileRoute(
             ?: fallbackName.ifBlank { if (isOwnerRole) "Pemilik Toko" else "Kasir" }
         val resolvedEmail = profile?.email?.trim()?.takeIf { it.isNotBlank() }
         val resolvedUsername = profile?.username?.trim()?.takeIf { it.isNotBlank() }
-        val resolvedId = formatShortProfileUserId(
-            rawId = profile?.id,
-            role = resolvedRole,
-            username = resolvedUsername,
-        )
         ProfileScreenUiModel(
             userName = resolvedName,
             role = resolvedRole,
             email = resolvedEmail,
             username = resolvedUsername,
-            userId = resolvedId,
             storeName = storeName,
         )
-    }
-
-    fun handleCopyUserId() {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText("ID pengguna", model.userId))
-        copySequence++
     }
 
     fun handleOpenPasswordSheet() {
@@ -269,7 +239,6 @@ internal fun ProfileRoute(
 
         ProfileScreen(
             model = model,
-            isCopied = isCopiedIconActive,
             isLandscapeSidebarCollapsed = sidebarCollapsed,
             onToggleLandscapeSidebarCollapsed = {
                 scope.launch { settingsDataSource?.setOwnerSidebarCollapsed(!sidebarCollapsed) }
@@ -280,7 +249,6 @@ internal fun ProfileRoute(
             } else {
                 null
             },
-            onCopyUserId = { if (BuildConfig.DEBUG) handleCopyUserId() },
             onChangePasswordClick = { handleOpenPasswordSheet() },
             onChangePinClick = { handleOpenPinSheet() },
             onLogoutClick = { showLogoutConfirm = true },
@@ -402,12 +370,10 @@ internal fun ProfileRoute(
 @Composable
 internal fun ProfileScreen(
     model: ProfileScreenUiModel,
-    isCopied: Boolean = false,
     isLandscapeSidebarCollapsed: Boolean = false,
     onToggleLandscapeSidebarCollapsed: () -> Unit = {},
     onBack: () -> Unit,
     onEditProfileClick: (() -> Unit)?,
-    onCopyUserId: () -> Unit,
     onChangePasswordClick: () -> Unit,
     onChangePinClick: () -> Unit,
     onLogoutClick: () -> Unit,
@@ -535,9 +501,7 @@ internal fun ProfileScreen(
                                 )
                                 ProfileAccountCard(
                                     model = model,
-                                    isCopied = isCopied,
                                     colors = colors,
-                                    onCopyUserId = onCopyUserId,
                                 )
                                 ProfileGroupLabel(
                                     text = "Keamanan",
@@ -577,9 +541,7 @@ internal fun ProfileScreen(
                             )
                             ProfileAccountCard(
                                 model = model,
-                                isCopied = isCopied,
                                 colors = colors,
-                                onCopyUserId = onCopyUserId,
                             )
 
                             ProfileGroupLabel(
@@ -752,13 +714,8 @@ private fun ProfileGroupLabel(
 @Composable
 private fun ProfileAccountCard(
     model: ProfileScreenUiModel,
-    isCopied: Boolean,
     colors: DagaraColorTokens,
-    onCopyUserId: () -> Unit,
 ) {
-    val copyInteraction = remember { MutableInteractionSource() }
-    val isCopyPressed by copyInteraction.collectIsPressedAsState()
-
     Surface(
         color = colors.permukaan,
         shape = RoundedCornerShape(ProfileDimens.cardRadius),
@@ -766,63 +723,6 @@ private fun ProfileAccountCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Hanya untuk pengembang; pengguna cukup memakai info di halaman Bantuan.
-            if (BuildConfig.DEBUG) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = ProfileDimens.accountRowMinHeight)
-                        .background(if (isCopyPressed) colors.hover else colors.permukaan)
-                        .clickable(
-                            interactionSource = copyInteraction,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onCopyUserId,
-                        )
-                        .semantics { contentDescription = "Salin ID pengguna" }
-                        .padding(horizontal = 16.dp)
-                        .testTag("profile-copy-id-btn"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(
-                        text = "ID pengguna",
-                        style = profileTextStyle(
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = colors.teksKedua,
-                        ),
-                    )
-                    Text(
-                        text = model.userId,
-                        style = profileTextStyle(
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.teks,
-                            tabularNumbers = true,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("profile-user-id"),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                    )
-                    Icon(
-                        imageVector = if (isCopied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
-                        contentDescription = if (isCopied) "Tersalin" else "Salin",
-                        tint = if (isCopied) colors.fokus else colors.teksKedua,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .testTag(if (isCopied) "profile-copy-check-icon" else "profile-copy-icon"),
-                    )
-                }
-
-                ProfileCardDivider(colors = colors)
-            }
-
             ProfileReadOnlyAccountRow(
                 label = "Peran",
                 value = model.roleDisplayLabel,
@@ -882,8 +782,6 @@ private fun ProfileReadOnlyAccountRow(
                 .weight(1f)
                 .testTag(valueTestTag),
         )
-        // Sisakan kolom ikon 20dp supaya nilai rata kanan lurus dengan baris ID pengguna
-        Spacer(modifier = Modifier.size(20.dp))
     }
 }
 
@@ -1045,12 +943,10 @@ internal fun ProfileOwnerPhoneLightPreview() {
                 userName = "Hendra Wijaya",
                 role = "OWNER",
                 email = "hendra@usaha.id",
-                userId = "OWN-540",
                 storeName = "Toko Baja Utama",
             ),
             onBack = {},
             onEditProfileClick = {},
-            onCopyUserId = {},
             onChangePasswordClick = {},
             onChangePinClick = {},
             onLogoutClick = {},
@@ -1068,12 +964,10 @@ internal fun ProfileCashierPhoneDarkPreview() {
                 userName = "Sari Lestari",
                 role = "KASIR",
                 username = "sari",
-                userId = "KSR-213",
                 storeName = "Toko Baja Utama",
             ),
             onBack = {},
             onEditProfileClick = null,
-            onCopyUserId = {},
             onChangePasswordClick = {},
             onChangePinClick = {},
             onLogoutClick = {},
@@ -1091,12 +985,10 @@ internal fun ProfileOwnerTabletLightPreview() {
                 userName = "Hendra Wijaya",
                 role = "OWNER",
                 email = "hendra@usaha.id",
-                userId = "OWN-540",
                 storeName = "Toko Baja Utama",
             ),
             onBack = {},
             onEditProfileClick = {},
-            onCopyUserId = {},
             onChangePasswordClick = {},
             onChangePinClick = {},
             onLogoutClick = {},
@@ -1113,12 +1005,10 @@ internal fun ProfileOwnerTabletDarkPreview() {
                 userName = "Hendra Wijaya",
                 role = "OWNER",
                 email = "hendra@usaha.id",
-                userId = "OWN-540",
                 storeName = "Toko Baja Utama",
             ),
             onBack = {},
             onEditProfileClick = {},
-            onCopyUserId = {},
             onChangePasswordClick = {},
             onChangePinClick = {},
             onLogoutClick = {},

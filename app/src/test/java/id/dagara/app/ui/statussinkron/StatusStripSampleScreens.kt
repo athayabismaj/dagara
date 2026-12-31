@@ -104,12 +104,10 @@ internal fun StripSampleScreenContent(screen: StripSampleScreen, isTablet: Boole
                 userName = "Hendra Wijaya",
                 role = "OWNER",
                 email = "hendra@usaha.id",
-                userId = "OWN-540",
                 storeName = "Toko Barokah Jaya",
             ),
             onBack = {},
             onEditProfileClick = {},
-            onCopyUserId = {},
             onChangePasswordClick = {},
             onChangePinClick = {},
             onLogoutClick = {},
@@ -131,7 +129,7 @@ internal fun StripSampleScreenContent(screen: StripSampleScreen, isTablet: Boole
             onSelectPrimaryTab = {},
         )
         StripSampleScreen.MENU_KASIR -> KasirSampleShell(KasirMenu.PENGATURAN) {
-            KasirPengaturanScreen(KasirPengaturanItem.entries, KasirSidebarSignals(), onBack = {}, onOpen = {})
+            KasirPengaturanScreen(KasirPengaturanItem.entries, KasirSidebarSignals(), "Budi Santoso", onBack = {}, onOpen = {})
         }
         StripSampleScreen.POS -> KasirSampleShell(KasirMenu.KASIR) {
             KasirJualScreen(

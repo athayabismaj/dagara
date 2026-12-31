@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -69,7 +68,7 @@ internal fun OwnerUserSessionsSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Sesi perangkat aktif",
+                text = "HP yang sedang dipakai masuk",
                 style = ownerTextStyle(
                     fontSize = 16.sp,
                     lineHeight = 20.sp,
@@ -113,7 +112,7 @@ internal fun OwnerUserSessionsSection(
             }
             sessions.isEmpty() && !isLoading -> {
                 Text(
-                    text = "Belum ada sesi perangkat aktif.",
+                    text = "Tidak ada HP yang sedang masuk.",
                     style = ownerTextStyle(fontSize = 14.sp, lineHeight = 20.sp, color = Muted),
                 )
             }
@@ -135,30 +134,13 @@ internal fun OwnerUserSessionsSection(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                val titleText = listOfNotNull(
-                                    session.terminalLabel?.takeIf { it.isNotBlank() },
-                                    session.terminalCode?.takeIf { it.isNotBlank() },
-                                ).joinToString(" \u2022 ").ifBlank {
-                                    session.clientType.uppercase()
-                                }
                                 Text(
-                                    text = titleText,
+                                    text = session.phoneName(),
                                     style = ownerTextStyle(
                                         fontSize = 14.sp,
                                         lineHeight = 18.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = Ink,
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "ID perangkat: ${session.deviceId}",
-                                    style = ownerTextStyle(
-                                        fontSize = 12.sp,
-                                        lineHeight = 16.sp,
-                                        color = Muted,
                                     ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -178,7 +160,7 @@ internal fun OwnerUserSessionsSection(
                                         .testTag("revoke-member-session-${session.familyId}"),
                                 ) {
                                     Text(
-                                        text = if (isRevoking) "Mencabut..." else "Cabut",
+                                        text = if (isRevoking) "Mengeluarkan…" else "Keluarkan",
                                         style = ownerTextStyle(
                                             fontSize = 12.sp,
                                             lineHeight = 16.sp,
@@ -206,10 +188,10 @@ internal fun OwnerUserSessionsSection(
     pendingRevoke?.let { target ->
         AlertDialog(
             onDismissRequest = { if (revokingFamilyId == null) pendingRevoke = null },
-            title = { Text(text = "Cabut sesi perangkat?") },
+            title = { Text(text = "Keluarkan ${target.phoneName()}?") },
             text = {
                 Text(
-                    text = "Perangkat ${target.terminalLabel ?: target.deviceId} akan keluar secara paksa dan perlu login ulang.",
+                    text = "HP itu harus masuk lagi. Transaksi yang belum terkirim di sana tidak terhapus dan bisa dikirim setelah masuk lagi.",
                 )
             },
             confirmButton = {
@@ -220,7 +202,7 @@ internal fun OwnerUserSessionsSection(
                         onRevokeSession(id)
                     },
                 ) {
-                    Text(text = "Cabut sesi", color = SessionDangerColor)
+                    Text(text = "Keluarkan", color = SessionDangerColor)
                 }
             },
             dismissButton = {
@@ -231,3 +213,7 @@ internal fun OwnerUserSessionsSection(
         )
     }
 }
+
+private fun DeviceSessionDto.phoneName(): String =
+    listOfNotNull(terminalLabel, terminalCode).filter(String::isNotBlank).joinToString(" \u2022 ")
+        .ifBlank { if (current) "HP ini" else "HP belum bernama" }

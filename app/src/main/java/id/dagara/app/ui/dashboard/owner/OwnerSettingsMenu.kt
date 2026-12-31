@@ -3,44 +3,48 @@ package id.dagara.app.ui.dashboard.owner
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Discount
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Percent
 import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
+import id.dagara.app.data.remote.AppVersionInfo
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
 import id.dagara.app.ui.dashboard.admin.AdminDestination
+import id.dagara.app.ui.settings.SettingsRowValue
+import id.dagara.app.ui.settings.businessHoursValue
+import id.dagara.app.ui.settings.cashRoundingValue
+import id.dagara.app.ui.settings.cashierDiscountValue
+import id.dagara.app.ui.settings.dataDeliveryValue
+import id.dagara.app.ui.settings.documentsValue
+import id.dagara.app.ui.settings.paymentValue
+import id.dagara.app.ui.settings.printerValue
+import id.dagara.app.ui.settings.screenLockValue
+import id.dagara.app.ui.settings.taxValue
 
-/** Isi halaman Pengaturan pemilik. [destination] `null` = tindakan, bukan halaman. */
-internal enum class OwnerSettingsItemId(val destination: AdminDestination?) {
+/** Baris Pengaturan pemilik dan halaman yang dibukanya. */
+internal enum class OwnerSettingsItemId(val destination: AdminDestination) {
     STORE_IDENTITY(AdminDestination.StoreSettings),
     TAX(AdminDestination.TaxSettings),
     PAYMENT(AdminDestination.PaymentSettings),
     RECEIPT_APPEARANCE(AdminDestination.ReceiptSettings),
     DOCUMENTS(AdminDestination.DocumentSettings),
-    CASHIER_RULES(AdminDestination.CashierRules),
+    CASHIER_DISCOUNT(AdminDestination.CashierDiscount),
+    CASH_ROUNDING(AdminDestination.CashRounding),
     BUSINESS_HOURS(AdminDestination.BusinessHours),
     USERS_ACCESS(AdminDestination.UserManagement),
     CASHIER_DEVICES(AdminDestination.CashierDevices),
     DEVICES_PRINTER(AdminDestination.DeviceSettings),
+    APP_LOCK(AdminDestination.AppLock),
     ACTIVITY_HISTORY(AdminDestination.OperationalAudit),
     SYNC(AdminDestination.SyncCenter),
-    SYNC_REVIEWS(AdminDestination.SyncReviews),
-    DATA_IMPORT(AdminDestination.ImportData),
-    DATA_EXPORT(AdminDestination.ExportData),
+    DATA_TRANSFER(AdminDestination.DataTransfer),
     PROFILE(AdminDestination.Profile),
-    ACTIVE_SESSIONS(AdminDestination.ActiveSessions),
     HELP(AdminDestination.Help),
-    SETUP_GUIDE(AdminDestination.SetupGuide),
-    ABOUT(AdminDestination.About),
-    LOGOUT_ALL_DEVICES(null),
 }
 
 @Immutable
@@ -49,17 +53,9 @@ internal data class OwnerSettingsRowModel(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
-    val badgeText: String? = null,
-    val badgeTone: OwnerSettingsBadgeTone = OwnerSettingsBadgeTone.NONE,
-    val isDanger: Boolean = false,
+    /** `null` = belum diketahui atau memang tidak punya nilai; barisnya cukup menampilkan penjelasan. */
+    val value: SettingsRowValue? = null,
 )
-
-internal enum class OwnerSettingsBadgeTone {
-    NONE,
-    WARNING,
-    SUCCESS,
-    PLAIN,
-}
 
 @Immutable
 internal data class OwnerSettingsSectionModel(
@@ -68,111 +64,101 @@ internal data class OwnerSettingsSectionModel(
 )
 
 internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<OwnerSettingsSectionModel> {
-    fun can(capability: AppCapability) = AppAccessPolicy.can(state.capabilities, capability)
+    fun section(title: String, vararg rows: Pair<AppCapability, OwnerSettingsRowModel>) = OwnerSettingsSectionModel(
+        title = title,
+        items = rows.filter { (capability, _) -> AppAccessPolicy.can(state.capabilities, capability) }.map { it.second },
+    )
 
-    fun section(title: String, vararg rows: Pair<AppCapability, OwnerSettingsRowModel>) =
-        OwnerSettingsSectionModel(title, rows.filter { (capability, _) -> can(capability) }.map { it.second })
-
+    val values = state.values
+    val store = values.store
+    val isOwner = state.role.trim().equals("OWNER", ignoreCase = true)
     return listOf(
         section(
             "Toko",
             AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
                 OwnerSettingsItemId.STORE_IDENTITY, "Identitas toko", "Nama, alamat, dan nomor telepon", OwnerIcons.Storefront,
-            ),
-            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
-                OwnerSettingsItemId.TAX, "Pajak", "Tarif, cara hitung, dan NPWP", Icons.Outlined.Percent,
-            ),
-            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
-                OwnerSettingsItemId.PAYMENT, "Pembayaran", "QRIS dan rekening transfer", Icons.Outlined.AccountBalance,
-            ),
-            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
-                OwnerSettingsItemId.RECEIPT_APPEARANCE, "Tampilan struk", "Logo, judul, dan catatan kaki", OwnerIcons.Receipt,
-            ),
-            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
-                OwnerSettingsItemId.DOCUMENTS, "Faktur & surat jalan", "Ketentuan, armada, dan pesan sopir", OwnerIcons.DocumentReport,
-            ),
-            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
-                OwnerSettingsItemId.CASHIER_RULES, "Aturan kasir", "Pembulatan, batas diskon, dan persetujuan", Icons.AutoMirrored.Outlined.Rule,
+                store?.let { SettingsRowValue(it.name) },
             ),
             AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
                 OwnerSettingsItemId.BUSINESS_HOURS, "Jam buka toko", "Kapan kasir bisa buka shift", Icons.Outlined.Schedule,
+                values.hours?.let(::businessHoursValue),
             ),
         ),
         section(
-            "Karyawan & perangkat",
-            AppCapability.USER_MANAGEMENT to OwnerSettingsRowModel(
-                OwnerSettingsItemId.USERS_ACCESS, "Pengguna & akses", "Kasir, peran, dan PIN", OwnerIcons.UserSingle,
+            "Penjualan",
+            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
+                OwnerSettingsItemId.PAYMENT, "Cara bayar", "QRIS dan rekening transfer", Icons.Outlined.AccountBalance,
+                store?.let { values.activeAccountCount?.let { count -> paymentValue(store.hasQris, count) } },
             ),
-            AppCapability.MANAGE_CASHIER_DEVICES to OwnerSettingsRowModel(
-                OwnerSettingsItemId.CASHIER_DEVICES, "Perangkat kasir", "Semua HP yang dipakai berjualan", Icons.Outlined.PhoneAndroid,
+            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
+                OwnerSettingsItemId.CASHIER_DISCOUNT, "Diskon kasir", "Batas diskon tanpa izinmu", Icons.Outlined.Discount,
+                store?.cashierDiscountLimit?.let(::cashierDiscountValue),
+            ),
+            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
+                OwnerSettingsItemId.CASH_ROUNDING, "Pembulatan tunai", "Supaya mudah memberi kembalian", Icons.Outlined.Payments,
+                store?.let { cashRoundingValue(it.cashRoundingUnit) },
+            ),
+            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
+                OwnerSettingsItemId.TAX, "Pajak", "Tarif dan cara hitung", Icons.Outlined.Percent, store?.let(::taxValue),
+            ),
+        ),
+        section(
+            "Struk & printer",
+            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
+                OwnerSettingsItemId.RECEIPT_APPEARANCE, "Tampilan struk", "Logo, judul, dan catatan kaki", OwnerIcons.Receipt,
+                store?.let { SettingsRowValue(if (it.hasReceiptLogo) "Dengan logo" else "Tanpa logo") },
+            ),
+            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
+                OwnerSettingsItemId.DOCUMENTS, "Faktur & surat jalan", "Ketentuan, armada, dan pesan sopir", OwnerIcons.DocumentReport,
+                values.documents?.let(::documentsValue),
             ),
             AppCapability.DEVICE_SETTINGS to OwnerSettingsRowModel(
-                id = OwnerSettingsItemId.DEVICES_PRINTER,
-                title = "Perangkat & printer",
-                subtitle = "Printer, pemindai, dan kunci layar HP ini",
-                icon = OwnerIcons.Printer,
-                badgeText = if (state.isPrinterConfigured) null else "Atur",
-                badgeTone = if (state.isPrinterConfigured) OwnerSettingsBadgeTone.NONE else OwnerSettingsBadgeTone.WARNING,
+                OwnerSettingsItemId.DEVICES_PRINTER, "Printer & pemindai", "Printer struk dan bunyi pemindai", OwnerIcons.Printer,
+                values.device?.let { printerValue(it, state.isPrinterFailing) },
+            ),
+        ),
+        section(
+            "Karyawan",
+            AppCapability.USER_MANAGEMENT to OwnerSettingsRowModel(
+                OwnerSettingsItemId.USERS_ACCESS, "Pengguna & akses", "Kasir, peran, dan PIN", OwnerIcons.UserSingle,
+                values.userCount?.let { SettingsRowValue("$it orang") },
+            ),
+            AppCapability.MANAGE_CASHIER_DEVICES to OwnerSettingsRowModel(
+                OwnerSettingsItemId.CASHIER_DEVICES, "HP kasir", "HP yang boleh dipakai berjualan", Icons.Outlined.PhoneAndroid,
+                values.cashierPhoneCount?.let { SettingsRowValue(if (it > 0) "$it HP" else "Belum ada") },
             ),
             AppCapability.AUDIT to OwnerSettingsRowModel(
                 OwnerSettingsItemId.ACTIVITY_HISTORY, "Riwayat aktivitas", "Catatan perubahan data", OwnerIcons.ActivityClock,
             ),
         ),
         section(
-            "Data",
-            AppCapability.SYNC to OwnerSettingsRowModel(
-                id = OwnerSettingsItemId.SYNC,
-                title = "Pengiriman data",
-                subtitle = "Data HP ini yang belum terkirim",
-                icon = OwnerIcons.SyncArrows,
-                badgeText = if (state.isSynced) "Terkirim" else "Menunggu",
-                badgeTone = if (state.isSynced) OwnerSettingsBadgeTone.SUCCESS else OwnerSettingsBadgeTone.WARNING,
-            ),
-            AppCapability.SYNC to OwnerSettingsRowModel(
-                id = OwnerSettingsItemId.SYNC_REVIEWS,
-                title = "Perlu ditinjau",
-                subtitle = "Data kasir yang butuh keputusanmu",
-                icon = Icons.Outlined.Inbox,
-                badgeText = state.pendingSyncReviewCount.takeIf { it > 0 }?.toString(),
-                badgeTone = if (state.pendingSyncReviewCount > 0) OwnerSettingsBadgeTone.WARNING else OwnerSettingsBadgeTone.NONE,
-            ),
-            AppCapability.MANAGE_INVENTORY to OwnerSettingsRowModel(
-                OwnerSettingsItemId.DATA_IMPORT, "Impor data", "Produk, pelanggan, supplier, dan saldo awal", OwnerIcons.Plus,
-            ),
-            AppCapability.FINANCIAL_ANALYTICS to OwnerSettingsRowModel(
-                OwnerSettingsItemId.DATA_EXPORT, "Ekspor data", "Unduh laporan dalam format CSV", OwnerIcons.Download,
-            ),
-        ),
-        section(
-            "Akun",
+            "Akun & keamanan",
             AppCapability.BACKOFFICE to OwnerSettingsRowModel(
                 OwnerSettingsItemId.PROFILE, "Profil", "Nama, kata sandi, dan PIN", OwnerIcons.UserSingle,
+                SettingsRowValue(state.userName),
             ),
-            AppCapability.BACKOFFICE to OwnerSettingsRowModel(
-                OwnerSettingsItemId.ACTIVE_SESSIONS, "Sesi login aktif", "HP yang sedang masuk ke akunmu", Icons.Outlined.Shield,
-            ),
-        ),
-        section(
-            "Bantuan",
-            AppCapability.BACKOFFICE to OwnerSettingsRowModel(
-                OwnerSettingsItemId.HELP, "Bantuan & dukungan", "Hubungi kami dan salin info aplikasi", Icons.AutoMirrored.Outlined.HelpOutline,
-            ),
-            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
-                OwnerSettingsItemId.SETUP_GUIDE, "Panduan memulai", "Langkah menyiapkan toko", Icons.Outlined.Checklist,
-            ),
-            AppCapability.BACKOFFICE to OwnerSettingsRowModel(
-                OwnerSettingsItemId.ABOUT, "Tentang Dagara", "Versi aplikasi", Icons.Outlined.Info,
+            AppCapability.DEVICE_SETTINGS to OwnerSettingsRowModel(
+                OwnerSettingsItemId.APP_LOCK, "Kunci aplikasi", "Kunci otomatis dan sidik jari", Icons.Outlined.Lock,
+                values.device?.let { screenLockValue(it, isOwner) },
             ),
         ),
         section(
-            "Tindakan berbahaya",
+            "Data & bantuan",
+            AppCapability.SYNC to OwnerSettingsRowModel(
+                OwnerSettingsItemId.SYNC, "Pengiriman data", state.deliverySubtitle, OwnerIcons.SyncArrows,
+                dataDeliveryValue(state.unsentCount, values.reviewCount),
+            ),
+            AppCapability.DATA_TRANSFER to OwnerSettingsRowModel(
+                OwnerSettingsItemId.DATA_TRANSFER, "Impor & ekspor data", "Dari dan ke Excel", OwnerIcons.Download,
+            ),
             AppCapability.BACKOFFICE to OwnerSettingsRowModel(
-                id = OwnerSettingsItemId.LOGOUT_ALL_DEVICES,
-                title = "Keluar semua perangkat",
-                subtitle = "Semua HP harus masuk lagi",
-                icon = Icons.Outlined.Lock,
-                isDanger = true,
+                OwnerSettingsItemId.HELP, "Bantuan", "Panduan dan hubungi kami", Icons.AutoMirrored.Outlined.HelpOutline,
+                SettingsRowValue("Versi ${AppVersionInfo.versionName}"),
             ),
         ),
     ).filter { it.items.isNotEmpty() }
 }
+
+/** Nilai barisnya dipakai untuk yang perlu ditinjau, jadi jumlah yang belum terkirim pindah ke penjelasannya. */
+private val OwnerSettingsUiState.deliverySubtitle: String
+    get() = if (unsentCount > 0 && (values.reviewCount ?: 0) > 0) "$unsentCount data HP ini belum terkirim" else "Kirim data dan tinjau yang bermasalah"

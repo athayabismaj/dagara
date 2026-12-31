@@ -2,6 +2,7 @@ package id.dagara.app.ui.kasir.shell
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import id.dagara.app.data.local.database.DevicePreferences
 import id.dagara.app.data.local.model.SyncStatus
 import id.dagara.app.data.repository.SyncMonitoringSnapshot
 import id.dagara.app.data.sync.BackendStatus
@@ -49,6 +50,8 @@ internal data class KasirSidebarSignals(
     val isPrinterConfigured: Boolean? = null,
     /** Printer yang sudah diatur gagal saat terakhir dipakai. */
     val isPrinterFailing: Boolean = false,
+    /** Pengaturan printer dan kunci di HP ini, untuk nilai di baris Pengaturan. */
+    val device: DevicePreferences? = null,
     val isShiftOpen: Boolean? = null,
     /** Ada barang yang stoknya habis atau di bawah minimum, menurut data di HP. */
     val hasLowStock: Boolean = false,

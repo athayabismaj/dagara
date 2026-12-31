@@ -42,7 +42,6 @@ class ProfileScreenshotTest {
                 model = ownerSample(),
                 onBack = {},
                 onEditProfileClick = {},
-                onCopyUserId = {},
                 onChangePasswordClick = {},
                 onChangePinClick = {},
                 onLogoutClick = {},
@@ -59,7 +58,6 @@ class ProfileScreenshotTest {
                 model = ownerSample(),
                 onBack = {},
                 onEditProfileClick = {},
-                onCopyUserId = {},
                 onChangePasswordClick = {},
                 onChangePinClick = {},
                 onLogoutClick = {},
@@ -76,7 +74,6 @@ class ProfileScreenshotTest {
                 model = cashierSample(),
                 onBack = {},
                 onEditProfileClick = null,
-                onCopyUserId = {},
                 onChangePasswordClick = {},
                 onChangePinClick = {},
                 onLogoutClick = {},
@@ -93,7 +90,6 @@ class ProfileScreenshotTest {
                 model = cashierSample(),
                 onBack = {},
                 onEditProfileClick = null,
-                onCopyUserId = {},
                 onChangePasswordClick = {},
                 onChangePinClick = {},
                 onLogoutClick = {},
@@ -110,7 +106,6 @@ class ProfileScreenshotTest {
                 model = ownerSample(),
                 onBack = {},
                 onEditProfileClick = {},
-                onCopyUserId = {},
                 onChangePasswordClick = {},
                 onChangePinClick = {},
                 onLogoutClick = {},
@@ -126,7 +121,6 @@ class ProfileScreenshotTest {
                 model = ownerSample(),
                 onBack = {},
                 onEditProfileClick = {},
-                onCopyUserId = {},
                 onChangePasswordClick = {},
                 onChangePinClick = {},
                 onLogoutClick = {},
@@ -215,7 +209,6 @@ class ProfileScreenshotTest {
         userName = "Hendra Wijaya",
         role = "OWNER",
         email = "hendra@usaha.id",
-        userId = "OWN-540",
         storeName = "Toko Barokah Jaya",
     )
 
@@ -223,7 +216,6 @@ class ProfileScreenshotTest {
         userName = "Sari Lestari",
         role = "KASIR",
         username = "sari",
-        userId = "KSR-213",
         storeName = "Toko Barokah Jaya",
     )
 }

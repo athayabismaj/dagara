@@ -66,9 +66,7 @@ internal fun HelpRoute(
     val contact = remember { SupportContact.from(BuildConfig.SUPPORT_WHATSAPP, BuildConfig.SUPPORT_EMAIL) }
     var openError by remember { mutableStateOf<String?>(null) }
 
-    // Kasir punya satu halaman bantuan; pemilik membuka Tentang dari menunya sendiri.
-    val isCashier = !host.hasOwnerSidebar
-    host.Frame(title = if (isCashier) "Bantuan & tentang" else "Bantuan & dukungan", colors = colors) {
+    host.Frame(title = "Bantuan", colors = colors) {
         HelpContent(
             info = info.takeIf { sync != null },
             contact = contact,
@@ -76,6 +74,7 @@ internal fun HelpRoute(
             colors = colors,
             onSyncClick = onSyncClick,
             onSetupGuideClick = onSetupGuideClick,
+            showLostPhoneTip = host.hasOwnerSidebar,
             onWhatsAppClick = { number ->
                 val uri = Uri.parse("https://wa.me/$number").buildUpon().appendQueryParameter("text", info.asText()).build()
                 openError = "WhatsApp tidak bisa dibuka di HP ini.".takeUnless { context.open(Intent(Intent.ACTION_VIEW, uri)) }
@@ -85,14 +84,12 @@ internal fun HelpRoute(
                 openError = "Aplikasi email tidak bisa dibuka di HP ini.".takeUnless { context.open(Intent(Intent.ACTION_SENDTO, uri)) }
             },
         )
-        if (isCashier) {
-            AboutContent(
-                versionName = AppVersionInfo.versionName,
-                colors = colors,
-                storeName = listOfNotNull(storeName, host.user.outletName).distinct().joinToString(" · "),
-                terminalCode = deviceCode,
-            )
-        }
+        AboutContent(
+            versionName = AppVersionInfo.versionName,
+            colors = colors,
+            storeName = listOfNotNull(storeName, host.user.outletName).distinct().joinToString(" · "),
+            terminalCode = deviceCode,
+        )
     }
 }
 
@@ -111,7 +108,10 @@ internal fun ColumnScope.HelpContent(
     error: String?,
     colors: DagaraColorTokens,
     onSyncClick: () -> Unit,
+    /** `null` = akun ini tidak menyiapkan toko. */
     onSetupGuideClick: (() -> Unit)?,
+    /** Hanya untuk pemilik: kasir tidak bisa menonaktifkan HP. */
+    showLostPhoneTip: Boolean,
     onWhatsAppClick: (String) -> Unit,
     onEmailClick: (String) -> Unit,
 ) {
@@ -142,6 +142,15 @@ internal fun ColumnScope.HelpContent(
                 SettingsOutlineButton("Email", { onEmailClick(it) }, colors, Modifier.fillMaxWidth().testTag("help-email"))
             }
             SettingsError(error, colors)
+        }
+    }
+
+    if (showLostPhoneTip) {
+        SettingsCard(title = "HP hilang?", colors = colors, modifier = Modifier.testTag("help-lost-phone")) {
+            SettingsHint(
+                "Bila HP-mu hilang, segera ganti kata sandi di Profil. Bila HP kasir hilang, nonaktifkan di HP kasir.",
+                colors,
+            )
         }
     }
 
@@ -179,23 +188,17 @@ internal fun ColumnScope.HelpContent(
 }
 
 @Composable
-internal fun AboutRoute(host: SettingsPageHost) {
-    val colors = rememberDagaraColors()
-    host.Frame(title = "Tentang Dagara", colors = colors) { AboutContent(AppVersionInfo.versionName, colors) }
-}
-
-@Composable
 internal fun ColumnScope.AboutContent(
     versionName: String,
     colors: DagaraColorTokens,
-    /** Hanya untuk kasir, supaya bisa disebut saat menelepon pemilik. */
+    /** Supaya bisa disebut saat menelepon. */
     storeName: String? = null,
     terminalCode: String? = null,
 ) {
     SettingsCard(title = "Dagara", description = "Catatan dagang untuk toko bangunan.", colors = colors) {
         SettingsValue("Versi aplikasi", versionName, colors, valueTestTag = "about-version")
         storeName?.takeIf(String::isNotBlank)?.let { SettingsValue("Toko", it, colors) }
-        terminalCode?.takeIf(String::isNotBlank)?.let { SettingsValue("Kasir", it, colors) }
+        terminalCode?.takeIf(String::isNotBlank)?.let { SettingsValue("HP kasir", it, colors) }
         SettingsHint("Penjualan tetap bisa dicatat saat offline dan dikirim sendiri setelah HP tersambung.", colors)
     }
 }
@@ -219,8 +222,9 @@ internal val previewSupportInfo = SupportInfo(
 private fun HelpPreview() {
     DagaraTheme {
         val colors = rememberDagaraColors()
-        SettingsPageFrame(title = "Bantuan & dukungan", sidebar = null, colors = colors, onBack = {}) {
-            HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, {}, {}, {})
+        SettingsPageFrame(title = "Bantuan", sidebar = null, colors = colors, onBack = {}) {
+            HelpContent(previewSupportInfo, SupportContact("6281234567890", "bantuan@contoh.id"), null, colors, {}, {}, showLostPhoneTip = true, {}, {})
+            AboutContent("1.0.0", colors)
         }
     }
 }

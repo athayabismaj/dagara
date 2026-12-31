@@ -164,13 +164,11 @@ class V1StoreSettingsRepository(
             taxRate = command.taxRate?.toDouble() ?: current.taxRate,
             taxMode = normalizeTaxMode(command.taxMode ?: current.taxMode),
             taxLabel = (command.taxLabel ?: current.taxLabel).trim().ifBlank { DEFAULT_TAX_LABEL },
-            npwp = command.storeNpwp?.trim() ?: current.npwp,
+            npwp = current.npwp,
             cashRoundingUnit = command.cashRoundingUnit ?: current.cashRoundingUnit,
             cashRoundingRule = normalizeCashRoundingRule(command.cashRoundingRule ?: current.cashRoundingRule),
-            offlinePinValidDays = command.offlinePinValidDays ?: current.offlinePinValidDays,
-            managerApprovalTtlMinutes = command.managerApprovalTtlMinutes
-                ?: current.managerApprovalTtlMinutes
-                ?: DEFAULT_MANAGER_APPROVAL_TTL_MINUTES,
+            offlinePinValidDays = current.offlinePinValidDays,
+            managerApprovalTtlMinutes = current.managerApprovalTtlMinutes,
         )
         return safeApiCall { settingsApi.updateSettings(request) }.toRepositoryResult { envelope ->
             envelope.data?.let { RepositoryResult.Success(it) } ?: RepositoryResult.Error(
@@ -503,7 +501,6 @@ class V1StoreSettingsRepository(
 
     private companion object {
         const val DEFAULT_TAX_LABEL = "PPN"
-        const val DEFAULT_MANAGER_APPROVAL_TTL_MINUTES = 5
 
         fun normalizeTaxMode(raw: String?): String =
             if (raw?.trim()?.uppercase() == "INCLUDE") "INCLUDE" else "EXCLUDE"

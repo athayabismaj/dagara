@@ -55,6 +55,9 @@ import id.dagara.app.ui.theme.rememberDagaraColors
 
 private const val LOGIN_BRAND_HEADLINE = "Catatan dagang tokomu, rapi setiap hari."
 
+/** Server mencabut semua sesi akun ini di HP lain saat kata sandi diganti atau diatur ulang. */
+internal const val OTHER_PHONES_SIGN_IN_AGAIN = "Setelah diganti, HP lain harus masuk lagi."
+
 internal val PASSWORD_CHANGED_NOTIF = Notif(NotifKind.BERHASIL, "Kata sandi diganti", "Masuk dengan kata sandi barumu")
 internal val ASK_OWNER_NOTIF = Notif(NotifKind.INFO, "Hubungi pemilik", "Pemilik bisa mengatur ulang sandimu")
 

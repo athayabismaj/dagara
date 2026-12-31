@@ -1142,7 +1142,6 @@ private class FakeUnlockAuthApi(
     override suspend fun getOwnerTenants(): Response<ApiEnvelope<JsonElement>> = error("not used")
     override suspend fun switchTenant(request: id.dagara.app.data.remote.dto.SwitchTenantRequestDto): Response<ApiEnvelope<AuthDataDto>> = error("not used")
     override suspend fun logout(request: id.dagara.app.data.remote.dto.LogoutRequestDto): Response<ApiEnvelope<JsonObject>> = error("not used")
-    override suspend fun logoutAll(): Response<ApiEnvelope<JsonObject>> = error("not used")
     override suspend fun getMe(): Response<ApiEnvelope<id.dagara.app.data.remote.dto.MeDataDto>> = error("not used")
 
     override suspend fun unlock(request: UnlockRequestDto): Response<ApiEnvelope<UnlockDataDto>> {
@@ -1163,8 +1162,6 @@ private class FakeUnlockAuthApi(
     override suspend fun verifyPinResetCode(request: id.dagara.app.data.remote.dto.VerifyPinResetCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.VerifyPinResetCodeDataDto>> = error("not used")
     override suspend fun resetPinWithCode(request: id.dagara.app.data.remote.dto.ResetPinWithCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ResetPinWithCodeDataDto>> = error("not used")
     override suspend fun resetPasswordWithOtp(request: id.dagara.app.data.remote.dto.ResetPasswordOtpRequestDto): Response<ApiEnvelope<JsonObject>> = error("not used")
-    override suspend fun getSessions(): Response<ApiEnvelope<List<id.dagara.app.data.remote.dto.DeviceSessionDto>>> = error("not used")
-    override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> = error("not used")
 }
 
 private class InMemoryPinTokenStore : TokenStore {

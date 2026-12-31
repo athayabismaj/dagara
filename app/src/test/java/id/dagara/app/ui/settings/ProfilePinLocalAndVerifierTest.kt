@@ -11,7 +11,6 @@ import id.dagara.app.data.remote.dto.AuthDataDto
 import id.dagara.app.data.remote.dto.CashierLoginRequestDto
 import id.dagara.app.data.remote.dto.ChangePasswordRequestDto
 import id.dagara.app.data.remote.dto.ChangePinRequestDto
-import id.dagara.app.data.remote.dto.DeviceSessionDto
 import id.dagara.app.data.remote.dto.ForgotPasswordDataDto
 import id.dagara.app.data.remote.dto.ForgotPasswordRequestDto
 import id.dagara.app.data.remote.dto.ForgotPinDataDto
@@ -411,7 +410,6 @@ private class ProgrammableProfileAuthApi(
     override suspend fun getOwnerTenants(): Response<ApiEnvelope<JsonElement>> = error("unused")
     override suspend fun switchTenant(request: SwitchTenantRequestDto): Response<ApiEnvelope<AuthDataDto>> = error("unused")
     override suspend fun logout(request: LogoutRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
-    override suspend fun logoutAll(): Response<ApiEnvelope<JsonObject>> = error("unused")
     override suspend fun getMe(): Response<ApiEnvelope<MeDataDto>> = error("unused")
     override suspend fun unlock(request: UnlockRequestDto): Response<ApiEnvelope<UnlockDataDto>> = onUnlock(request)
     override suspend fun changeMyPassword(request: ChangePasswordRequestDto): Response<ApiEnvelope<JsonElement>> = error("unused")
@@ -422,6 +420,4 @@ private class ProgrammableProfileAuthApi(
     override suspend fun resetPinWithCode(request: ResetPinWithCodeRequestDto): Response<ApiEnvelope<ResetPinWithCodeDataDto>> = error("unused")
     override suspend fun forgotPassword(request: ForgotPasswordRequestDto): Response<ApiEnvelope<ForgotPasswordDataDto>> = error("unused")
     override suspend fun resetPasswordWithOtp(request: ResetPasswordOtpRequestDto): Response<ApiEnvelope<JsonObject>> = error("unused")
-    override suspend fun getSessions(): Response<ApiEnvelope<List<DeviceSessionDto>>> = error("unused")
-    override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> = error("unused")
 }

@@ -38,8 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -47,28 +45,34 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.DagaraApplication
-import id.dagara.app.data.repository.RepositoryResult
-import id.dagara.app.data.repository.v1.DashboardReport
-import id.dagara.app.data.sync.runSuspendCatching
+import id.dagara.app.data.hours.BusinessHours
+import id.dagara.app.data.local.database.DevicePreferences
+import id.dagara.app.data.model.DocumentSettings
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.effectiveCapabilitiesFor
-import id.dagara.app.ui.auth.LocalLogoutAllDevices
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 import id.dagara.app.ui.dashboard.admin.LocalAdminDestinationNavigator
 import id.dagara.app.ui.dev.settingsDeveloperSection
+import id.dagara.app.ui.settings.BusinessHoursForm
+import id.dagara.app.ui.settings.SettingsRowValue
+import id.dagara.app.ui.settings.StoreSummary
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.LocalDagaraColors
 import id.dagara.app.ui.theme.rememberDagaraColors
+import java.math.BigDecimal
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 internal val LocalOwnerLockScreen = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -80,11 +84,16 @@ internal data class OwnerSettingsUiState(
     /** Hak akses efektif dari sesi, sumber yang sama dengan penjaga halaman. */
     val capabilities: Set<String> = AppAccessPolicy.defaultCapabilitiesForRole(role),
     val storeName: String = "",
-    val isSynced: Boolean = true,
-    val isPrinterConfigured: Boolean = false,
-    val pendingSyncReviewCount: Int = 0,
+    val values: OwnerSettingsValues = OwnerSettingsValues(),
+    /** Printer yang sudah diatur gagal saat terakhir dipakai. */
+    val isPrinterFailing: Boolean = false,
+    /** Data dari HP ini yang belum sampai ke server. */
+    val unsentCount: Int = 0,
     val notifications: List<OwnerNotificationItem> = emptyList(),
-)
+) {
+    /** Selama belum terbaca, printer tidak ditandai. */
+    val isPrinterConfigured: Boolean get() = values.device?.isPrinterConfigured != false
+}
 
 @Composable
 internal fun OwnerSettingsRoute(
@@ -102,7 +111,6 @@ internal fun OwnerSettingsRoute(
     val appContainer = (context.applicationContext as? DagaraApplication)?.appContainer
     val destinationNavigator = LocalAdminDestinationNavigator.current
     val switchTenantClick = LocalOwnerSwitchTenant.current
-    val logoutAllClick = LocalLogoutAllDevices.current
     val lockScreenClick = onLockScreenClick ?: LocalOwnerLockScreen.current
     val accountContext = rememberOwnerAccountContextState()
     val scope = rememberCoroutineScope()
@@ -127,52 +135,32 @@ internal fun OwnerSettingsRoute(
         }
         )
 
-    var dashboardReport by remember { mutableStateOf<DashboardReport?>(null) }
-    var pendingSyncReviewCount by remember { mutableStateOf(0) }
-    LaunchedEffect(appContainer) {
-        if (appContainer != null) {
-            val dashRes = runSuspendCatching { appContainer.reportsRepository.getDashboardReport() }.getOrNull()
-            if (dashRes is RepositoryResult.Success) {
-                dashboardReport = dashRes.data
-            }
-            val revRes = runSuspendCatching { appContainer.ownerSyncReviewRepository.getPendingCount() }.getOrNull()
-            if (revRes is RepositoryResult.Success) {
-                pendingSyncReviewCount = revRes.data
-            }
-        }
+    val viewModel: OwnerSettingsViewModel? = appContainer?.let { container ->
+        viewModel(factory = remember(container) { OwnerSettingsViewModel.factory(AppOwnerSettingsSource(container)) })
     }
+    LaunchedEffect(viewModel, capabilities) { viewModel?.refresh(capabilities) }
+    val values = viewModel?.values?.collectAsState()?.value ?: OwnerSettingsValues()
+    val dashboardReport = viewModel?.dashboard?.collectAsState()?.value
+    val printerProblem = appContainer?.thermalPrinterManager?.problem?.collectAsState()?.value
 
-    val isPrinterConfigured = accountContext.devicePreferences.isPrinterConfigured
-    val notifications = remember(dashboardReport, isPrinterConfigured, role, readMap) {
+    val base = OwnerSettingsUiState(
+        userName = normalizeOwnerDisplayName(name),
+        role = role,
+        capabilities = capabilities,
+        storeName = storeIdentityName,
+        values = values,
+        isPrinterFailing = values.device?.let { printerProblem?.isAbout(it) } == true,
+        unsentCount = maxOf(accountContext.offlineStatus.totalSyncBadgeCount, accountContext.failedSyncCount),
+    )
+    val notifications = remember(dashboardReport, base.isPrinterConfigured, role, readMap) {
         OwnerNotificationsBuilder.build(
             dashboard = dashboardReport,
-            isPrinterConfigured = isPrinterConfigured,
+            isPrinterConfigured = base.isPrinterConfigured,
             role = role,
             readFingerprints = readMap,
         )
     }
-
-    val uiState = remember(
-        name,
-        role,
-        capabilities,
-        storeIdentityName,
-        accountContext.isSynced,
-        isPrinterConfigured,
-        pendingSyncReviewCount,
-        notifications,
-    ) {
-        OwnerSettingsUiState(
-            userName = normalizeOwnerDisplayName(name),
-            role = role,
-            capabilities = capabilities,
-            storeName = storeIdentityName,
-            isSynced = accountContext.isSynced,
-            isPrinterConfigured = isPrinterConfigured,
-            pendingSyncReviewCount = pendingSyncReviewCount,
-            notifications = notifications,
-        )
-    }
+    val uiState = base.copy(notifications = notifications)
 
     fun navigateDest(dest: AdminDestination) {
         destinationNavigator?.invoke(dest)
@@ -223,7 +211,7 @@ internal fun OwnerSettingsRoute(
                 OwnerNotificationDestination.DEVICE_SETTINGS -> navigateDest(AdminDestination.DeviceSettings)
             }
         },
-        onItemClick = { item -> item.destination?.let(::navigateDest) ?: logoutAllClick?.invoke() },
+        onItemClick = { item -> navigateDest(item.destination) },
     )
 }
 
@@ -268,7 +256,7 @@ internal fun OwnerSettingsScreen(
         activeSidebarItem = OwnerSidebarActiveItem.PENGATURAN,
         activeBottomTab = null, // HP: bilah bawah tetap tampil tanpa tab aktif
         headerTitle = "Pengaturan",
-        headerSubtitleTablet = "Toko, karyawan, data, dan akun",
+        headerSubtitleTablet = "Toko, penjualan, karyawan, dan akun",
         isScrolled = scrollState.value > headerScrollShadowThresholdPx,
         showCollapsedTitleOnPhone = scrollState.value > collapsedTitleThresholdPx,
         isPrinterConfigured = state.isPrinterConfigured,
@@ -335,7 +323,7 @@ internal fun OwnerSettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Toko, karyawan, data, dan akun",
+                        text = "Toko, penjualan, karyawan, dan akun",
                         style = berandaTextStyle(
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
@@ -426,7 +414,7 @@ private fun OwnerSettingsRow(
         Icon(
             imageVector = row.icon,
             contentDescription = null,
-            tint = if (row.isDanger) colors.merah else colors.teksKedua,
+            tint = colors.teksKedua,
             modifier = Modifier.size(20.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
@@ -436,9 +424,9 @@ private fun OwnerSettingsRow(
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (row.isDanger) colors.merah else colors.teks,
+                    color = colors.teks,
                 ),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -452,13 +440,7 @@ private fun OwnerSettingsRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        row.badgeText?.let { badge ->
-            OwnerSettingsBadge(
-                text = badge,
-                tone = row.badgeTone,
-                colors = colors,
-            )
-        }
+        row.value?.let { OwnerSettingsValue(it, colors) }
         Icon(
             imageVector = OwnerIcons.ChevronRight,
             contentDescription = null,
@@ -468,55 +450,30 @@ private fun OwnerSettingsRow(
     }
 }
 
+/** Nilai sekarang: titik hanya untuk status, supaya yang perlu ditindak tetap menonjol. */
 @Composable
-private fun OwnerSettingsBadge(
-    text: String,
-    tone: OwnerSettingsBadgeTone,
-    colors: DagaraColorTokens,
-) {
-    when (tone) {
-        OwnerSettingsBadgeTone.NONE -> Unit
-        OwnerSettingsBadgeTone.PLAIN -> {
-            Box(
-                modifier = Modifier
-                    .border(1.dp, colors.garis, RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = text,
-                    style = berandaTextStyle(
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.teksKedua,
-                    ),
-                )
-            }
+private fun OwnerSettingsValue(value: SettingsRowValue, colors: DagaraColorTokens) {
+    val tint = when (value.tone) {
+        SettingsRowValue.Tone.PLAIN -> colors.teksKedua
+        SettingsRowValue.Tone.OK -> colors.hijau
+        SettingsRowValue.Tone.WARNING -> colors.teksPeringatan
+    }
+    Row(
+        modifier = Modifier.widthIn(max = 132.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (value.tone != SettingsRowValue.Tone.PLAIN) {
+            val dot = if (value.tone == SettingsRowValue.Tone.WARNING) colors.kuning else tint
+            Box(modifier = Modifier.size(6.dp).background(dot, CircleShape))
         }
-        OwnerSettingsBadgeTone.WARNING,
-        OwnerSettingsBadgeTone.SUCCESS -> {
-            val dotColor = if (tone == OwnerSettingsBadgeTone.WARNING) colors.kuning else colors.hijau
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(dotColor),
-                )
-                Text(
-                    text = text,
-                    style = berandaTextStyle(
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = dotColor,
-                    ),
-                )
-            }
-        }
+        Text(
+            text = value.text,
+            style = berandaTextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = tint)
+                .copy(textAlign = TextAlign.End),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -524,9 +481,21 @@ internal fun sampleOwnerSettingsUiState(): OwnerSettingsUiState = OwnerSettingsU
     userName = "Hendra Wijaya",
     role = "OWNER",
     storeName = "Toko Bahan Maju",
-    isSynced = true,
-    isPrinterConfigured = false,
-    pendingSyncReviewCount = 0,
+    values = OwnerSettingsValues(
+        store = StoreSummary(
+            name = "Toko Bahan Maju", isTaxed = true, taxRate = BigDecimal("11.00"), cashRoundingUnit = 500,
+            cashierDiscountLimit = BigDecimal("10.00"), hasReceiptLogo = true, hasQris = true,
+        ),
+        hours = BusinessHours(
+            outletId = "outlet", isEnabled = true, zone = ZoneId.of("Asia/Jakarta"), days = BusinessHoursForm().days,
+        ),
+        documents = DocumentSettings(invoiceTerms = listOf("Barang yang sudah dibeli tidak bisa ditukar.")),
+        device = DevicePreferences(autoLockMinutes = 5, ownerBiometricUnlock = true),
+        activeAccountCount = 2,
+        userCount = 4,
+        cashierPhoneCount = 2,
+        reviewCount = 0,
+    ),
     notifications = OwnerNotificationsBuilder.build(
         dashboard = sampleReferenceDashboardState().v1Summary,
         isPrinterConfigured = false,

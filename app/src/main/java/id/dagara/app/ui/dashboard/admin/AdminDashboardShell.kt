@@ -29,6 +29,7 @@ enum class AdminDestination {
     Reports,
     ExportData,
     ImportData,
+    DataTransfer,
     Products,
 
     /** Daftar produk yang sudah tersaring Perlu restok. */
@@ -57,7 +58,6 @@ enum class AdminDestination {
     CustomerForm,
     Quotations,
     OperationalAudit,
-    ActiveSessions,
     SyncCenter,
     SyncReviews,
     UserManagement,
@@ -65,16 +65,16 @@ enum class AdminDestination {
     Settings,
     StoreSettings,
     DeviceSettings,
+    AppLock,
     ReceiptSettings,
     TaxSettings,
     PaymentSettings,
     DocumentSettings,
-    CashierRules,
+    CashierDiscount,
+    CashRounding,
     BusinessHours,
     CashierDevices,
-    SetupGuide,
     Help,
-    About,
 }
 
 private val ownerMenuDestinations = setOf(
@@ -86,23 +86,23 @@ private val ownerMenuDestinations = setOf(
     AdminDestination.SupplierForm,
     AdminDestination.ExportData,
     AdminDestination.ImportData,
+    AdminDestination.DataTransfer,
     AdminDestination.Settings,
     AdminDestination.StoreSettings,
     AdminDestination.DeviceSettings,
+    AdminDestination.AppLock,
     AdminDestination.ReceiptSettings,
     AdminDestination.TaxSettings,
     AdminDestination.PaymentSettings,
     AdminDestination.DocumentSettings,
-    AdminDestination.CashierRules,
+    AdminDestination.CashierDiscount,
+    AdminDestination.CashRounding,
     AdminDestination.BusinessHours,
     AdminDestination.CashierDevices,
-    AdminDestination.SetupGuide,
     AdminDestination.Help,
-    AdminDestination.About,
     AdminDestination.SyncCenter,
     AdminDestination.SyncReviews,
     AdminDestination.OperationalAudit,
-    AdminDestination.ActiveSessions,
     AdminDestination.UserManagement,
     AdminDestination.Profile,
 )
@@ -175,24 +175,24 @@ internal fun AdminDestination.backofficePageTitle(): String? = when (this) {
     AdminDestination.Reports -> "Laporan"
     AdminDestination.ExportData -> "Ekspor data"
     AdminDestination.ImportData -> "Impor data"
+    AdminDestination.DataTransfer -> "Impor & ekspor data"
     AdminDestination.OperationalAudit -> "Riwayat aktivitas"
-    AdminDestination.ActiveSessions -> "Sesi login aktif"
     AdminDestination.UserManagement -> "Pengguna & akses"
     AdminDestination.SyncCenter -> "Pengiriman data"
     AdminDestination.SyncReviews -> "Perlu ditinjau"
     AdminDestination.Settings -> "Pengaturan aplikasi"
     AdminDestination.StoreSettings -> "Identitas toko"
-    AdminDestination.DeviceSettings -> "Perangkat & printer"
+    AdminDestination.DeviceSettings -> "Printer & pemindai"
+    AdminDestination.AppLock -> "Kunci aplikasi"
     AdminDestination.ReceiptSettings -> "Tampilan struk"
     AdminDestination.TaxSettings -> "Pajak"
-    AdminDestination.PaymentSettings -> "Pembayaran"
+    AdminDestination.PaymentSettings -> "Cara bayar"
     AdminDestination.DocumentSettings -> "Faktur & surat jalan"
-    AdminDestination.CashierRules -> "Aturan kasir"
+    AdminDestination.CashierDiscount -> "Diskon kasir"
+    AdminDestination.CashRounding -> "Pembulatan tunai"
     AdminDestination.BusinessHours -> "Jam buka toko"
-    AdminDestination.CashierDevices -> "Perangkat kasir"
-    AdminDestination.SetupGuide -> "Panduan memulai"
-    AdminDestination.Help -> "Bantuan & dukungan"
-    AdminDestination.About -> "Tentang Dagara"
+    AdminDestination.CashierDevices -> "HP kasir"
+    AdminDestination.Help -> "Bantuan"
     AdminDestination.NewTransaction -> "Transaksi baru"
 }
 

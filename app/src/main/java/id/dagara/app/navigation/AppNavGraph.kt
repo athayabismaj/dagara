@@ -38,13 +38,11 @@ import id.dagara.app.data.sync.catalog.CatalogSyncRepository
 import id.dagara.app.data.sync.observeAnySyncRunning
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.auth.ForgotPinViewModel
-import id.dagara.app.ui.auth.LocalLogoutAllDevices
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.auth.LocalSignOut
 import id.dagara.app.ui.auth.LocalTenantRecoveryDependencies
 import id.dagara.app.ui.auth.SwitchTenantModalDialog
 import id.dagara.app.ui.auth.TenantRecoveryDependencies
-import id.dagara.app.ui.auth.logoutAllDevicesMessage
 import id.dagara.app.ui.checkout.components.LocalUncertainOrders
 import id.dagara.app.ui.common.LocalBusinessZone
 import id.dagara.app.ui.common.LocalDocumentProfile
@@ -118,8 +116,6 @@ fun AppNavGraph(
     val sessionRole = sessionUser?.role
     val isOwnerSession = sessionRole?.trim().equals("OWNER", ignoreCase = true)
     val showSwitchTenantDialog = remember { mutableStateOf(false) }
-    val showLogoutAllConfirmDialog = remember { mutableStateOf(false) }
-    val logoutAllError = remember { mutableStateOf<String?>(null) }
     val offlineStatus by remember(appContainer) {
         appContainer.offlineStatusRepository.status
     }.collectAsState(initial = OfflineStatus())
@@ -343,11 +339,6 @@ fun AppNavGraph(
             } else null
         ),
         LocalSignOut provides { signOut(authViewModel, sessionManager, navController) },
-        LocalLogoutAllDevices provides (
-            if (sessionManager.hasAccessToken()) {
-                { showLogoutAllConfirmDialog.value = true }
-            } else null
-        ),
         LocalTenantRecoveryDependencies provides TenantRecoveryDependencies(
             pinVerifier = appContainer.tenantRecoveryPinVerifier,
             exporter = appContainer.localTenantEmergencyExporter,
@@ -390,7 +381,7 @@ fun AppNavGraph(
                     navController.navigate(destinationRoute) {
                         launchSingleTop = true
                         // Bantuan dibuka dari halaman mana saja, jadi kembalinya ke halaman itu.
-                        if (destination != AdminDestination.Help && destination != AdminDestination.About) {
+                        if (destination != AdminDestination.Help) {
                             popUpTo(AppRoute.CashierPos.route) { inclusive = false }
                         }
                     }
@@ -475,41 +466,6 @@ fun AppNavGraph(
                         }
                     },
                     onDismiss = { showSwitchTenantDialog.value = false },
-                )
-            }
-
-            if (showLogoutAllConfirmDialog.value) {
-                val logoutAllInFlight = remember { mutableStateOf(false) }
-                id.dagara.app.ui.dashboard.owner.OwnerConfirmActionDialog(
-                    title = "Keluar semua perangkat?",
-                    message = logoutAllDevicesMessage(offlineStatus.totalSyncBadgeCount + offlineStatus.otherUsersPendingSyncCount),
-                    confirmLabel = "Keluar semua",
-                    isDanger = true,
-                    isBusy = logoutAllInFlight.value,
-                    errorMessage = logoutAllError.value,
-                    colors = id.dagara.app.ui.theme.rememberDagaraColors(),
-                    onDismiss = {
-                        showLogoutAllConfirmDialog.value = false
-                        logoutAllError.value = null
-                    },
-                    onConfirm = {
-                        logoutAllInFlight.value = true
-                        authViewModel.logoutAllDevices(
-                            onDone = {
-                                logoutAllInFlight.value = false
-                                showLogoutAllConfirmDialog.value = false
-                                logoutAllError.value = null
-                                navController.navigate(AppRoute.Login.route) {
-                                    popUpTo(0)
-                                    launchSingleTop = true
-                                }
-                            },
-                            onError = { msg ->
-                                logoutAllInFlight.value = false
-                                logoutAllError.value = msg
-                            },
-                        )
-                    },
                 )
             }
         }
@@ -597,24 +553,24 @@ internal fun AdminDestination.adminRouteOrNull(role: String?): String? {
         AdminDestination.Reports -> AppRoute.Reports.route
         AdminDestination.ExportData -> AppRoute.DataExport.route
         AdminDestination.ImportData -> AppRoute.DataImport.route
+        AdminDestination.DataTransfer -> AppRoute.AdminDataTransfer.route
         AdminDestination.OperationalAudit -> AppRoute.OperationalAudit.route
-        AdminDestination.ActiveSessions -> AppRoute.ActiveSessions.route
         AdminDestination.SyncCenter -> AppRoute.SyncCenter.route
         AdminDestination.SyncReviews -> AppRoute.OwnerSyncReviews.route
         AdminDestination.UserManagement -> AppRoute.UserManagement.route
         AdminDestination.Profile -> if (isCashier) AppRoute.CashierProfile.route else AppRoute.AdminProfile.route
-        AdminDestination.Settings -> if (isCashier) AppRoute.CashierSettings.route else AppRoute.AdminSettings.route
+        AdminDestination.Settings -> if (isCashier) AppRoute.CashierMenu.route else AppRoute.AdminSettings.route
         AdminDestination.StoreSettings -> AppRoute.AdminStoreSettings.route
         AdminDestination.DeviceSettings -> if (isCashier) AppRoute.CashierSettings.route else AppRoute.AdminDeviceSettings.route
+        AdminDestination.AppLock -> AppRoute.AppLock.route
         AdminDestination.ReceiptSettings -> AppRoute.AdminReceiptSettings.route
         AdminDestination.TaxSettings -> AppRoute.AdminTaxSettings.route
         AdminDestination.PaymentSettings -> AppRoute.AdminPaymentSettings.route
         AdminDestination.DocumentSettings -> AppRoute.AdminDocumentSettings.route
-        AdminDestination.CashierRules -> AppRoute.AdminCashierRules.route
+        AdminDestination.CashierDiscount -> AppRoute.AdminCashierDiscount.route
+        AdminDestination.CashRounding -> AppRoute.AdminCashRounding.route
         AdminDestination.BusinessHours -> AppRoute.AdminBusinessHours.route
         AdminDestination.CashierDevices -> AppRoute.AdminCashierDevices.route
-        AdminDestination.SetupGuide -> AppRoute.OwnerOnboarding.route
         AdminDestination.Help -> AppRoute.Help.route
-        AdminDestination.About -> AppRoute.About.route
     }
 }

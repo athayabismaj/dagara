@@ -156,7 +156,7 @@ class LabelScreensTest {
         printing = LabelPrintState(job = sampleLabelJob(sent = 0, error = PrinterErrorReason.NOT_CONFIGURED))
         showSheet()
         composeRule.onNodeWithText("Label belum tercetak").assertIsDisplayed()
-        composeRule.onNodeWithText("Buka Perangkat & printer").performClick()
+        composeRule.onNodeWithText("Buka Printer & pemindai").performClick()
         printing = LabelPrintState(job = sampleLabelJob(sent = 0, error = PrinterErrorReason.PERMISSION))
         composeRule.onNodeWithText("Izinkan Bluetooth").performClick()
         printing = LabelPrintState(job = sampleLabelJob(sent = 15, status = LabelJobStatus.FINISHED))

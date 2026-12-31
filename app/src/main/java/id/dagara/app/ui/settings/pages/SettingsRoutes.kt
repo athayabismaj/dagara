@@ -24,6 +24,7 @@ import id.dagara.app.ui.settings.DeviceSettingsViewModel
 import id.dagara.app.ui.settings.DocumentSettingsCard
 import id.dagara.app.ui.settings.DocumentSettingsViewModel
 import id.dagara.app.ui.settings.ReceiptMediaViewModel
+import id.dagara.app.ui.settings.ScreenLockViewModel
 import id.dagara.app.ui.settings.SettingsPinLockDeps
 import id.dagara.app.ui.settings.StoreSettingsPage
 import id.dagara.app.ui.settings.StoreSettingsViewModel
@@ -38,8 +39,6 @@ internal class SettingsPageHost(
     val onBack: () -> Unit,
     val onProfileClick: () -> Unit,
     val onLogout: () -> Unit,
-    /** Membuka halaman Perangkat kasir. `null` = akun ini tidak mengelola perangkat. */
-    val onCashierDevicesClick: (() -> Unit)? = null,
 ) {
     val hasOwnerSidebar: Boolean get() = AppAccessPolicy.can(user, AppCapability.BACKOFFICE)
 }
@@ -132,13 +131,25 @@ internal fun TaxSettingsRoute(host: SettingsPageHost) {
 }
 
 @Composable
-internal fun CashierRulesRoute(host: SettingsPageHost) {
-    val viewModel = host.storeSettingsViewModel(StoreSettingsPage.CASHIER_RULES)
+internal fun CashierDiscountRoute(host: SettingsPageHost) {
+    val viewModel = host.storeSettingsViewModel(StoreSettingsPage.DISCOUNT)
     val state by viewModel.uiState.collectAsState()
     val colors = rememberDagaraColors()
-    host.Frame("Aturan kasir", colors, state.isSaved, viewModel::consumeSaved, state.hasChanges) {
+    host.Frame("Diskon kasir", colors, state.isSaved, viewModel::consumeSaved, state.hasChanges) {
         StoreSettingsBody(state, colors, viewModel::load) {
-            CashierRulesContent(state, colors, viewModel::edit, viewModel::save)
+            CashierDiscountContent(state, colors, viewModel::edit, viewModel::save)
+        }
+    }
+}
+
+@Composable
+internal fun CashRoundingRoute(host: SettingsPageHost) {
+    val viewModel = host.storeSettingsViewModel(StoreSettingsPage.ROUNDING)
+    val state by viewModel.uiState.collectAsState()
+    val colors = rememberDagaraColors()
+    host.Frame("Pembulatan tunai", colors, state.isSaved, viewModel::consumeSaved, state.hasChanges) {
+        StoreSettingsBody(state, colors, viewModel::load) {
+            CashRoundingContent(state, colors, viewModel::edit, viewModel::save)
         }
     }
 }
@@ -181,7 +192,7 @@ internal fun BusinessHoursRoute(host: SettingsPageHost) {
 private const val PERMIT_CLOCK_REFRESH_MILLIS = 15_000L
 
 /** Akun pemilik bisa tidak terikat ke satu toko; tokonya lalu dibaca dari pengaturan di server. */
-private suspend fun AppContainer.ownerOutletId(): String? {
+internal suspend fun AppContainer.ownerOutletId(): String? {
     currentOutletId()?.let { return it }
     storeSettingsRepository.getStoreSettings()
     return currentOutletId()
@@ -230,7 +241,7 @@ internal fun PaymentSettingsRoute(host: SettingsPageHost) {
     val banks by bankViewModel.uiState.collectAsState()
     val colors = rememberDagaraColors()
     host.Frame(
-        title = "Pembayaran",
+        title = "Cara bayar",
         colors = colors,
     ) { isTablet ->
         QrisContent(
@@ -286,18 +297,16 @@ internal fun DocumentSettingsRoute(host: SettingsPageHost) {
 }
 
 @Composable
-private fun SettingsPageHost.cashierDeviceViewModel(canManage: Boolean): CashierDeviceViewModel = viewModel(
-    factory = remember(container, canManage) {
-        CashierDeviceViewModel.factory(container.terminalReceiptSequenceManager, container.terminalRepository, canManage)
-    },
-)
-
-@Composable
 internal fun CashierDevicesRoute(host: SettingsPageHost) {
-    val viewModel = host.cashierDeviceViewModel(canManage = true)
+    val container = host.container
+    val viewModel: CashierDeviceViewModel = viewModel(
+        factory = remember(container) {
+            CashierDeviceViewModel.factory(container.terminalReceiptSequenceManager, container.terminalRepository)
+        },
+    )
     val state by viewModel.uiState.collectAsState()
     val colors = rememberDagaraColors()
-    host.Frame("Perangkat kasir", colors) { isTablet ->
+    host.Frame("HP kasir", colors) { isTablet ->
         CashierDevicesContent(
             state = state,
             actions = CashierDeviceActions(
@@ -319,15 +328,51 @@ internal fun CashierDevicesRoute(host: SettingsPageHost) {
     }
 }
 
+/** Printer dan pemindai yang tersambung ke HP ini. */
 @Composable
 internal fun DeviceSettingsRoute(host: SettingsPageHost) {
     val context = LocalContext.current
     val container = host.container
     val viewModel: DeviceSettingsViewModel = viewModel(
         factory = remember(container) {
-            DeviceSettingsViewModel.factory(
+            DeviceSettingsViewModel.factory(container.localAppSettingsDataSource, container.thermalPrinterManager)
+        },
+    )
+    val state by viewModel.uiState.collectAsState()
+    val colors = rememberDagaraColors()
+    host.Frame(
+        title = "Printer & pemindai",
+        colors = colors,
+        isSaved = state.isSaved,
+        onSavedShown = viewModel::consumeSaved,
+        hasUnsavedChanges = state.hasChanges,
+    ) {
+        DeviceSettingsContent(
+            state = state,
+            actions = DeviceSettingsActions(
+                onRetry = viewModel::load,
+                onEdit = viewModel::edit,
+                onSelectConnection = viewModel::selectConnection,
+                onSelectPrinter = viewModel::selectPrinter,
+                onScan = { viewModel.scanPrinters(context) },
+                onTestPrint = { viewModel.testPrint(context) },
+                onTestDrawer = { viewModel.testCashDrawer(context) },
+                onSave = viewModel::save,
+            ),
+            isOwner = host.hasOwnerSidebar,
+            colors = colors,
+        )
+    }
+}
+
+@Composable
+internal fun ScreenLockRoute(host: SettingsPageHost) {
+    val context = LocalContext.current
+    val container = host.container
+    val viewModel: ScreenLockViewModel = viewModel(
+        factory = remember(container) {
+            ScreenLockViewModel.factory(
                 localSettings = container.localAppSettingsDataSource,
-                printerManager = container.thermalPrinterManager,
                 userRole = host.user.role,
                 pinLock = SettingsPinLockDeps(
                     pinUnlockService = container.pinUnlockService,
@@ -339,43 +384,21 @@ internal fun DeviceSettingsRoute(host: SettingsPageHost) {
             )
         },
     )
-    val deviceViewModel = host.cashierDeviceViewModel(canManage = false)
     val state by viewModel.uiState.collectAsState()
-    val device by deviceViewModel.uiState.collectAsState()
     val colors = rememberDagaraColors()
     val canUseBiometric = remember(context) { resolveOwnerBiometricMode(context) != BiometricPromptMode.UNAVAILABLE }
     host.Frame(
-        title = "Perangkat & printer",
+        title = "Kunci aplikasi",
         colors = colors,
         isSaved = state.isSaved,
         onSavedShown = viewModel::consumeSaved,
         hasUnsavedChanges = state.hasChanges,
     ) { isTablet ->
-        ThisDeviceCard(
-            state = device,
-            colors = colors,
-            timezone = host.user.tenantTimezone,
-            onRefresh = deviceViewModel::refresh,
-            onRefreshedShown = deviceViewModel::consumeRefreshed,
-            unregisteredHint = if (host.onCashierDevicesClick != null) {
-                "Daftarkan dari halaman Perangkat kasir."
-            } else {
-                "Minta pemilik toko mendaftarkannya dan sebutkan nomor di bawah."
-            },
-        ) {
-            host.onCashierDevicesClick?.let { SettingsOutlineButton("Kelola perangkat kasir", it, colors) }
-        }
-        SettingsError(device.error, colors)
-        DeviceSettingsContent(
+        ScreenLockContent(
             state = state,
-            actions = DeviceSettingsActions(
+            actions = ScreenLockActions(
                 onRetry = viewModel::load,
                 onEdit = viewModel::edit,
-                onSelectConnection = viewModel::selectConnection,
-                onSelectPrinter = viewModel::selectPrinter,
-                onScan = { viewModel.scanPrinters(context) },
-                onTestPrint = { viewModel.testPrint(context) },
-                onTestDrawer = { viewModel.testCashDrawer(context) },
                 onSave = viewModel::save,
                 onCancelPin = viewModel::cancelPinSetup,
                 onCreatePin = viewModel::createPin,

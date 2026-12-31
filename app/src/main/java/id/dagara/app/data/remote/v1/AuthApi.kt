@@ -5,7 +5,6 @@ import id.dagara.app.data.remote.dto.AuthDataDto
 import id.dagara.app.data.remote.dto.CashierLoginRequestDto
 import id.dagara.app.data.remote.dto.ChangePasswordRequestDto
 import id.dagara.app.data.remote.dto.ChangePinRequestDto
-import id.dagara.app.data.remote.dto.DeviceSessionDto
 import id.dagara.app.data.remote.dto.ForgotPasswordDataDto
 import id.dagara.app.data.remote.dto.ForgotPasswordRequestDto
 import id.dagara.app.data.remote.dto.ForgotPinDataDto
@@ -28,11 +27,9 @@ import kotlinx.serialization.json.JsonObject
 import retrofit2.Call
 import retrofit2.Response
 import retrofit2.http.Body
-import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
-import retrofit2.http.Path
 
 interface AuthApi {
     @POST("/api/v1/auth/owner/login")
@@ -49,9 +46,6 @@ interface AuthApi {
 
     @POST("/api/v1/auth/logout")
     suspend fun logout(@Body request: LogoutRequestDto = LogoutRequestDto()): Response<ApiEnvelope<JsonObject>>
-
-    @POST("/api/v1/auth/logout-all")
-    suspend fun logoutAll(): Response<ApiEnvelope<JsonObject>>
 
     @GET("/api/v1/auth/me")
     suspend fun getMe(): Response<ApiEnvelope<MeDataDto>>
@@ -96,12 +90,6 @@ interface AuthApi {
     suspend fun resetPasswordWithOtp(
         @Body request: ResetPasswordOtpRequestDto,
     ): Response<ApiEnvelope<JsonObject>>
-
-    @GET("/api/v1/auth/sessions")
-    suspend fun getSessions(): Response<ApiEnvelope<List<DeviceSessionDto>>>
-
-    @DELETE("/api/v1/auth/sessions/{familyId}")
-    suspend fun revokeSession(@Path("familyId") familyId: String): Response<ApiEnvelope<JsonObject>>
 }
 
 interface TokenRefreshApi {

@@ -114,10 +114,6 @@ sealed interface AppRoute {
         fun createRoute(entityType: String): String = "$route?entityType=$entityType"
     }
 
-    data object ActiveSessions : AppRoute {
-        override val route = "admin/active-sessions"
-    }
-
     data object SyncCenter : AppRoute {
         override val route = "admin/sync-center"
     }
@@ -150,13 +146,17 @@ sealed interface AppRoute {
     data object AdminTaxSettings : AppRoute { override val route = "admin/settings/tax" }
     data object AdminPaymentSettings : AppRoute { override val route = "admin/settings/payment" }
     data object AdminDocumentSettings : AppRoute { override val route = "admin/settings/documents" }
-    data object AdminCashierRules : AppRoute { override val route = "admin/settings/cashier-rules" }
+    data object AdminCashierDiscount : AppRoute { override val route = "admin/settings/cashier-discount" }
+    data object AdminCashRounding : AppRoute { override val route = "admin/settings/cash-rounding" }
     data object AdminBusinessHours : AppRoute { override val route = "admin/settings/business-hours" }
+    data object AdminDataTransfer : AppRoute { override val route = "admin/settings/data-transfer" }
     data object AdminCashierDevices : AppRoute { override val route = "admin/settings/cashier-devices" }
 
-    /** Bantuan dan Tentang dipakai pemilik dan kasir. */
+    /** Kunci aplikasi di HP ini, untuk kedua peran. */
+    data object AppLock : AppRoute { override val route = "app-lock" }
+
+    /** Bantuan dan Tentang satu halaman, untuk pemilik dan kasir. */
     data object Help : AppRoute { override val route = "help" }
-    data object About : AppRoute { override val route = "about" }
 
     data object OwnerOnboarding : AppRoute {
         override val route = "owner/onboarding"

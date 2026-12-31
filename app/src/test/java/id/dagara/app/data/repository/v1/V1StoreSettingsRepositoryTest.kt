@@ -135,24 +135,21 @@ class V1StoreSettingsRepositoryTest {
                 taxRate = BigDecimal("0.00"),
                 taxMode = "INCLUDE",
                 taxLabel = "PPN",
-                storeNpwp = "01.234",
                 cashRoundingUnit = 500,
                 cashRoundingRule = "DOWN",
-                offlinePinValidDays = 10,
-                managerApprovalTtlMinutes = 30,
             )
         ) as RepositoryResult.Success).data
 
         assertEquals(5.0, settingsApi.lastUpdateRequest?.cashierDiscountLimitPct ?: -1.0, 0.001)
         assertEquals(false, settingsApi.lastUpdateRequest?.taxEnabled)
-        assertEquals(10, settingsApi.lastUpdateRequest?.offlinePinValidDays)
-        assertEquals(30, settingsApi.lastUpdateRequest?.managerApprovalTtlMinutes)
+        assertEquals("Nilai lama dikirim kembali", 14, settingsApi.lastUpdateRequest?.offlinePinValidDays)
+        assertEquals(20, settingsApi.lastUpdateRequest?.managerApprovalTtlMinutes)
         assertEquals("out-1", outletApi.lastUpdatedId)
         assertEquals("TB Maju Baru", outletApi.lastUpdateRequest?.name)
 
         assertEquals("TB Maju Baru", updated.storeName)
         assertEquals(500, localDataSource.getCachedStoreConfig().cashRoundingUnit)
-        assertEquals(10, localDataSource.getOfflinePinValidDays())
+        assertEquals(14, localDataSource.getOfflinePinValidDays())
     }
 
     @Test

@@ -42,8 +42,6 @@ class MoneyTypeSourceTest {
         "ui/dashboard/owner/OwnerDashboardModels.kt" to Allowed(33, "Angka ringkas dan grafik beranda pemilik"),
         "ui/dashboard/owner/OwnerDashboardScreen.kt" to Allowed(10, "Angka ringkas dan grafik beranda pemilik"),
         "ui/dashboard/owner/OwnerNotifications.kt" to Allowed(6, "Angka ringkas di pemberitahuan pemilik"),
-        "ui/dashboard/owner/OwnerKeuanganModels.kt" to Allowed(17, "Angka ringkas di ringkasan keuangan pemilik"),
-        "ui/dashboard/owner/OwnerKeuanganScreen.kt" to Allowed(13, "Angka ringkas di ringkasan keuangan pemilik"),
         "ui/dashboard/owner/OwnerDetailPelangganScreen.kt" to Allowed(1, "Batas kredit yang ditampilkan"),
         "ui/dashboard/owner/OwnerPelangganComponents.kt" to Allowed(1, "Batas kredit yang ditampilkan"),
         "ui/dashboard/owner/OwnerLegacyHistoryPrimitives.kt" to Allowed(1, "Angka ringkas di riwayat pemilik"),

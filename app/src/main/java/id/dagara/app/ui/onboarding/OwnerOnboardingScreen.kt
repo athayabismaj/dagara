@@ -84,7 +84,6 @@ internal fun OwnerOnboardingScreen(
     onTaxRateChanged: (String) -> Unit,
     onTaxModeChanged: (String) -> Unit,
     onTaxLabelChanged: (String) -> Unit,
-    onStoreNpwpChanged: (String) -> Unit,
     onCashRoundingUnitChanged: (Int) -> Unit,
     onCashRoundingRuleChanged: (String) -> Unit,
     onSaveTaxAndAdvance: () -> Unit,
@@ -219,7 +218,6 @@ internal fun OwnerOnboardingScreen(
                             onTaxRateChanged = onTaxRateChanged,
                             onTaxModeChanged = onTaxModeChanged,
                             onTaxLabelChanged = onTaxLabelChanged,
-                            onStoreNpwpChanged = onStoreNpwpChanged,
                             onCashRoundingUnitChanged = onCashRoundingUnitChanged,
                             onCashRoundingRuleChanged = onCashRoundingRuleChanged,
                             onSaveTaxAndAdvance = onSaveTaxAndAdvance,
@@ -342,7 +340,6 @@ private fun Step1ProfileAndTax(
     onTaxRateChanged: (String) -> Unit,
     onTaxModeChanged: (String) -> Unit,
     onTaxLabelChanged: (String) -> Unit,
-    onStoreNpwpChanged: (String) -> Unit,
     onCashRoundingUnitChanged: (Int) -> Unit,
     onCashRoundingRuleChanged: (String) -> Unit,
     onSaveTaxAndAdvance: () -> Unit,
@@ -418,13 +415,6 @@ private fun Step1ProfileAndTax(
                 )
             }
         }
-        OutlinedTextField(
-            value = uiState.storeNpwp,
-            onValueChange = onStoreNpwpChanged,
-            label = { Text("NPWP (opsional)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 
     Text("Pembulatan uang tunai", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TbText)
@@ -773,7 +763,7 @@ private fun Step4FirstTerminal(
                     color = TbText,
                 )
                 Text(
-                    text = "Pilih ini jika perangkat kasir terpisah dari HP pemilik toko.",
+                    text = "Pilih ini jika HP kasir terpisah dari HP pemilik toko.",
                     fontSize = 11.sp,
                     color = TbTextMuted,
                 )
@@ -806,7 +796,7 @@ private fun Step4FirstTerminal(
                     color = TbTextMuted,
                 )
                 Text(
-                    text = "2. Buka Pengaturan, Perangkat kasir, lalu daftarkan perangkat dengan kode (mis. ${uiState.nextAvailableTerminalCode.ifBlank { "01" }}).",
+                    text = "2. Buka Pengaturan, HP kasir, lalu daftarkan perangkat dengan kode (mis. ${uiState.nextAvailableTerminalCode.ifBlank { "01" }}).",
                     fontSize = 11.sp,
                     color = TbTextMuted,
                 )

@@ -103,10 +103,10 @@ internal fun TerminalGateScreen(
             }
             is TerminalGateState.Unregistered -> BlockedDeviceContent(
                 title = "HP ini belum terdaftar",
-                description = "Penjualan hanya bisa dari perangkat kasir yang didaftarkan pemilik.",
+                description = "Penjualan hanya bisa dari HP kasir yang didaftarkan pemilik.",
                 steps = listOf(
                     "Salin nomor perangkat di bawah, lalu kirim ke pemilik.",
-                    "Pemilik membuka Pengaturan, Perangkat kasir, lalu mendaftarkan nomor itu.",
+                    "Pemilik membuka Pengaturan, HP kasir, lalu mendaftarkan nomor itu.",
                     "Setelah didaftarkan, tekan Periksa lagi.",
                 ),
                 deviceId = state.deviceId,
@@ -118,7 +118,7 @@ internal fun TerminalGateScreen(
                 title = "HP ini dinonaktifkan",
                 description = state.message,
                 steps = listOf(
-                    "Minta pemilik membuka Pengaturan, Perangkat kasir, lalu mengaktifkan HP ini lagi.",
+                    "Minta pemilik membuka Pengaturan, HP kasir, lalu mengaktifkan HP ini lagi.",
                     "Setelah diaktifkan, tekan Periksa lagi.",
                 ),
                 deviceId = state.deviceId,

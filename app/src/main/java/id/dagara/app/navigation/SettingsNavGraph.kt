@@ -12,22 +12,23 @@ import id.dagara.app.data.session.SessionManager
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.dashboard.owner.OwnerSettingsRoute
-import id.dagara.app.ui.help.AboutRoute
 import id.dagara.app.ui.help.HelpRoute
-import id.dagara.app.ui.security.ActiveSessionsRoute
 import id.dagara.app.ui.settings.pages.CashierDevicesRoute
 import id.dagara.app.ui.settings.pages.BusinessHoursRoute
-import id.dagara.app.ui.settings.pages.CashierRulesRoute
+import id.dagara.app.ui.settings.pages.CashRoundingRoute
+import id.dagara.app.ui.settings.pages.CashierDiscountRoute
+import id.dagara.app.ui.settings.pages.DataTransferRoute
 import id.dagara.app.ui.settings.pages.DeviceSettingsRoute
 import id.dagara.app.ui.settings.pages.DocumentSettingsRoute
 import id.dagara.app.ui.settings.pages.PaymentSettingsRoute
 import id.dagara.app.ui.settings.pages.ReceiptSettingsRoute
+import id.dagara.app.ui.settings.pages.ScreenLockRoute
 import id.dagara.app.ui.settings.pages.SettingsPageHost
 import id.dagara.app.ui.settings.pages.StoreIdentityRoute
 import id.dagara.app.ui.settings.pages.TaxSettingsRoute
 import id.dagara.app.ui.sync.SyncRoute
 
-/** Menu Pengaturan pemilik, semua halamannya, serta Bantuan dan Tentang untuk kedua peran. */
+/** Menu Pengaturan pemilik dan semua halamannya; sebagian dipakai bersama kasir. */
 internal fun NavGraphBuilder.settingsGraph(
     navController: NavHostController,
     sessionManager: SessionManager,
@@ -50,8 +51,6 @@ internal fun NavGraphBuilder.settingsGraph(
                     onBack = { navController.popOrFallbackToDashboard(user.role) },
                     onProfileClick = { open(user.profileRoute()) },
                     onLogout = { signOut(authViewModel, sessionManager, navController) },
-                    onCashierDevicesClick = { open(AppRoute.AdminCashierDevices.route) }
-                        .takeIf { AppRouteAccessPolicy.isAllowed(AppRoute.AdminCashierDevices.route, user) },
                 ),
             )
         }
@@ -75,12 +74,17 @@ internal fun NavGraphBuilder.settingsGraph(
     page(AppRoute.AdminPaymentSettings) { PaymentSettingsRoute(it) }
     page(AppRoute.AdminReceiptSettings) { ReceiptSettingsRoute(it) }
     page(AppRoute.AdminDocumentSettings) { DocumentSettingsRoute(it) }
-    page(AppRoute.AdminCashierRules) { CashierRulesRoute(it) }
+    page(AppRoute.AdminCashierDiscount) { CashierDiscountRoute(it) }
+    page(AppRoute.AdminCashRounding) { CashRoundingRoute(it) }
     page(AppRoute.AdminBusinessHours) { BusinessHoursRoute(it) }
     page(AppRoute.AdminCashierDevices) { CashierDevicesRoute(it) }
     page(AppRoute.AdminDeviceSettings) { DeviceSettingsRoute(it) }
     page(AppRoute.CashierSettings) { DeviceSettingsRoute(it) }
-    page(AppRoute.ActiveSessions) { ActiveSessionsRoute(it) }
+    page(AppRoute.AppLock) { ScreenLockRoute(it) }
+    page(AppRoute.AdminDataTransfer) { host ->
+        fun openIfAllowed(route: AppRoute) = { open(route.route) }.takeIf { AppRouteAccessPolicy.isAllowed(route.route, host.user) }
+        DataTransferRoute(host, onImport = openIfAllowed(AppRoute.DataImport), onExport = openIfAllowed(AppRoute.DataExport))
+    }
     listOf(AppRoute.SyncCenter, AppRoute.CashierSync).forEach { route ->
         page(route) { host ->
             SyncRoute(
@@ -90,7 +94,6 @@ internal fun NavGraphBuilder.settingsGraph(
             )
         }
     }
-    page(AppRoute.About) { AboutRoute(it) }
     page(AppRoute.Help) { host ->
         HelpRoute(
             host = host,

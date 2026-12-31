@@ -1,8 +1,6 @@
 package id.dagara.app.ui.settings
 
 import android.app.Application
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
@@ -16,7 +14,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
-import androidx.test.core.app.ApplicationProvider
 import id.dagara.app.data.model.AuthenticatedSession
 import id.dagara.app.data.model.UserProfile
 import id.dagara.app.data.remote.ApiErrorCodes
@@ -95,12 +92,10 @@ class ProfileScreenAndFlowTest {
                         userName = "Hendra Wijaya",
                         role = "OWNER",
                         email = "hendra@usaha.id",
-                        userId = "OWN-540",
                         storeName = "Toko Barokah Jaya",
                     ),
                     onBack = {},
                     onEditProfileClick = { editClicked = true },
-                    onCopyUserId = {},
                     onChangePasswordClick = {},
                     onChangePinClick = {},
                     onLogoutClick = {},
@@ -113,7 +108,6 @@ class ProfileScreenAndFlowTest {
         composeRule.onAllNodesWithText("Hendra Wijaya").onFirst().assertIsDisplayed()
         composeRule.onNodeWithText("hendra@usaha.id").assertIsDisplayed()
         composeRule.onNodeWithTag("profile-edit-label", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithText("OWN-540").assertIsDisplayed()
         composeRule.onNodeWithTag("profile-role-value").assertIsDisplayed()
         composeRule.onNodeWithText("Pemilik").assertIsDisplayed()
         composeRule.onAllNodesWithText("Toko Barokah Jaya").onFirst().assertIsDisplayed()
@@ -171,12 +165,7 @@ class ProfileScreenAndFlowTest {
         composeRule.onNodeWithText("Dipakai saat masuk dengan nama pengguna").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("6 angka untuk buka kunci aplikasi").performScrollTo().assertIsDisplayed()
 
-        // Salin ID pengguna -> masuk clipboard + tampilkan toast
-        composeRule.onNodeWithTag("profile-copy-id-btn").performClick()
-        composeRule.waitForIdle()
-        val clipboard = ApplicationProvider.getApplicationContext<Context>()
-            .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        assertEquals("KSR-213", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        composeRule.onNodeWithText("ID pengguna").assertDoesNotExist()
 
         // Keluar dengan konfirmasi
         composeRule.onNodeWithTag("profile-logout-btn").performScrollTo().performClick()
@@ -329,6 +318,7 @@ class ProfileScreenAndFlowTest {
         composeRule.onNodeWithTag("credential-current").performTextReplacement("dagara123")
         composeRule.onNodeWithTag("credential-new").performTextReplacement("abcdefghij")
         composeRule.onNodeWithTag("credential-confirmation").performTextReplacement("abcdefghij")
+        composeRule.onNodeWithText("Setelah diganti, HP lain harus masuk lagi.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("credential-save").performScrollTo().performClick()
         assertEquals(0, repo.changePasswordCalls.size)
 
