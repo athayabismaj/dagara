@@ -159,6 +159,8 @@ private fun Sheets(state: KasShiftUiState, isTablet: Boolean, colors: DagaraColo
         is KasShiftSheet.Close -> shift?.let { TutupShiftSheet(sheet.form, state, it, onAction, colors) }
         is KasShiftSheet.Result -> ShiftDitutupSheet(sheet.session, state, onAction, colors)
         is KasShiftSheet.ClosedByOther -> DitutupOrangLainSheet(sheet.notice, state, onAction, colors)
+        // Punya ViewModel sendiri untuk PIN; dipasang halamannya.
+        is KasShiftSheet.OwnerApproval -> Unit
     }
 }
 

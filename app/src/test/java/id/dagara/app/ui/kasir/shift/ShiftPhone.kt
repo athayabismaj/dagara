@@ -88,6 +88,7 @@ internal class ShiftPhone(private val test: TestScope, storage: TbTerminalDataba
                 sessions = kasir.sessions,
                 connection = CheckoutConnection(kasir.offlineStatus),
                 terminalCode = { "01" },
+                hours = shopHours,
             ),
             signals = KasShiftSignals(
                 offlineStatus = kasir.offlineStatus.status,

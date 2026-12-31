@@ -20,6 +20,7 @@ import id.dagara.app.data.remote.ApiErrorCodes
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.data.validation.limitChars
 import id.dagara.app.ui.kasir.shared.printProblemText
+import id.dagara.app.ui.managerapproval.managerApprovalErrorMessage
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.Job
@@ -64,6 +65,9 @@ internal class KasShiftViewModel(
     val uiState: StateFlow<KasShiftUiState> = state.asStateFlow()
     private var loadJob: Job? = null
 
+    /** Persetujuan pemilik yang belum terpakai, untuk Coba lagi setelah internet putus. Hanya di memori. */
+    private var approvalId: String? = null
+
     init {
         viewModelScope.launch { areAmountsHidden.collect { hidden -> state.update { it.copy(areAmountsHidden = hidden) } } }
         viewModelScope.launch { signals.uncertainSaleCount.collect { count -> state.update { it.copy(uncertainSaleCount = count) } } }
@@ -86,6 +90,8 @@ internal class KasShiftViewModel(
             KasShiftAction.Reload -> load(isQuiet = state.value.page !is KasShiftPage.Failed, isAsked = true)
             is KasShiftAction.OpeningCash -> state.update { it.copy(openingCash = rupiahDigits(action.text), error = null) }
             KasShiftAction.OpenShift -> askToOpen()
+            KasShiftAction.AskOwnerPin -> askOwnerPin()
+            is KasShiftAction.OwnerApproved -> openWithApproval(action.approvalId)
             KasShiftAction.ToggleAmounts -> areAmountsHidden.update { !it }
             KasShiftAction.ShowDetails -> show(KasShiftSheet.Details)
             KasShiftAction.ShowEntry -> showEntry()
@@ -125,6 +131,8 @@ internal class KasShiftViewModel(
     private suspend fun loadNow(isQuiet: Boolean) {
         val uncertain = sources.recorder.uncertain()
         state.update { it.copy(uncertain = uncertain, now = Instant.ofEpochMilli(clockMillis()), zone = zone()) }
+        val refusal = sources.hours?.standingRefusal()
+        state.update { it.copy(shopClosed = refusal?.let { closed -> ShopClosed(closed.nextOpenAt) }) }
         loader.load(isQuiet).collect { loaded -> show(loaded) }
         val alert = loader.ageAlert(clockMillis())
         state.update { it.copy(ageAlert = alert) }
@@ -153,25 +161,45 @@ internal class KasShiftViewModel(
 
     private fun askToOpen() {
         val current = state.value
-        val cash = current.openingCash.toLongOrNull() ?: return
         if (!current.canOpenShift || current.isBusy) return
+        val cash = current.openingCash.toLongOrNull() ?: return state.update { it.copy(error = CASH_REQUIRED) }
         if (cash == 0L) state.update { it.copy(question = KasShiftQuestion.OPEN_WITHOUT_CASH) } else openShift(cash)
     }
 
+    private fun askOwnerPin() {
+        val current = state.value
+        if (!current.canOpenShift || current.isBusy) return
+        if (current.openingCash.isEmpty()) return state.update { it.copy(error = CASH_REQUIRED) }
+        viewModelScope.launch { sources.hours?.outlet()?.let { show(KasShiftSheet.OwnerApproval(it)) } }
+    }
+
+    private fun openWithApproval(id: String) {
+        approvalId = id
+        state.update { it.copy(sheet = null, error = null) }
+        askToOpen()
+    }
+
     private fun openShift(cash: Long) = work {
-        when (val result = sources.opener.open(sources.cashierId, cash.toBigDecimal(), isOffline = sources.connection.isOfflineBeforeSending())) {
+        val isOffline = sources.connection.isOfflineBeforeSending()
+        when (val result = sources.opener.open(sources.cashierId, cash.toBigDecimal(), isOffline, approvalId)) {
             is OpenShiftResult.OnServer -> afterOpening(detail = null)
             is OpenShiftResult.OnPhone -> {
                 if (result.isUnreachable) sources.connection.markServerUnreachable()
                 onQueued()
                 afterOpening(SENT_LATER)
             }
-            is OpenShiftResult.ShopClosed -> state.update { it.copy(error = shopClosedText(result.nextOpenAt, it.zone)) }
-            is OpenShiftResult.Refused -> state.update { it.copy(error = result.message) }
+            is OpenShiftResult.ShopClosed -> state.update { it.copy(shopClosed = ShopClosed(result.nextOpenAt)) }
+            is OpenShiftResult.Refused -> {
+                val isApprovalRefused = result.code?.startsWith(APPROVAL_CODES, ignoreCase = true) == true
+                if (isApprovalRefused) approvalId = null
+                val message = if (isApprovalRefused) managerApprovalErrorMessage(result.code.orEmpty(), result.message) else result.message
+                state.update { it.copy(error = message) }
+            }
         }
     }
 
     private suspend fun afterOpening(detail: String?) {
+        approvalId = null
         state.update { it.copy(openingCash = "", error = null, sheet = null, notice = done("Shift dibuka", detail)) }
         loadNow(isQuiet = false)
     }
@@ -361,6 +389,8 @@ internal class KasShiftViewModel(
 
     private companion object {
         const val SENT_LATER = "Akan dikirim saat ada internet"
+        const val CASH_REQUIRED = "Isi dulu uang awal di laci."
+        const val APPROVAL_CODES = "MANAGER_APPROVAL"
     }
 }
 

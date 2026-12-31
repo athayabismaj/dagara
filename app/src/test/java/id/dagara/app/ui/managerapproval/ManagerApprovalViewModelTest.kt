@@ -173,6 +173,7 @@ class ManagerApprovalViewModelTest {
                 ManagerApprovalAction.VOID_TRANSACTION,
                 ManagerApprovalAction.REFUND_TRANSACTION,
                 ManagerApprovalAction.DISCOUNT_OVERRIDE,
+                ManagerApprovalAction.OPEN_SHIFT_OUTSIDE_HOURS,
             ),
             ManagerApprovalAction.entries.toSet(),
         )

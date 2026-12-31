@@ -36,6 +36,7 @@ import id.dagara.app.ui.kasir.shell.KasirMenu
 import id.dagara.app.ui.kasir.shell.KasirShell
 import id.dagara.app.ui.kasir.shell.KasirTujuan
 import id.dagara.app.ui.kasir.shell.LocalKasirNavigator
+import id.dagara.app.ui.kasir.shift.components.PersetujuanBukaShiftDialog
 import id.dagara.app.ui.keuangan.components.KeuanganIcons
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.withTimeoutOrNull
@@ -104,6 +105,15 @@ internal fun KasShiftRoute(user: SessionUser, container: AppContainer, onBack: (
             },
         )
     }
+    (state.sheet as? KasShiftSheet.OwnerApproval)?.let { sheet ->
+        PersetujuanBukaShiftDialog(
+            outletId = sheet.outletId,
+            shift = state,
+            repository = container.managerApprovalRepository,
+            onApproved = { viewModel.onAction(KasShiftAction.OwnerApproved(it)) },
+            onDismiss = { viewModel.onAction(KasShiftAction.DismissSheet) },
+        )
+    }
     val result = (state.sheet as? KasShiftSheet.Result)?.session
     if (isWhatsAppOpen && result != null) {
         val text = remember(result, storeName, state.zone) { ShiftSlipFormatter.whatsAppText(result, storeName, state.zone) }
@@ -166,5 +176,6 @@ private fun AppContainer.kasShiftSources(user: SessionUser): KasShiftSources {
         sessions = cashSessionLocalDataSource,
         connection = CheckoutConnection(offlineStatusRepository),
         terminalCode = terminalCode,
+        hours = shopHours,
     )
 }

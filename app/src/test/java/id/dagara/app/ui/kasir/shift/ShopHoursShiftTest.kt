@@ -45,6 +45,9 @@ class ShopHoursShiftTest {
         phone.close()
     }
 
+    /** Isi kartu "Toko sedang tutup." di halaman. */
+    private val ShiftPhone.closedCard get() = state.shopClosed?.let { "$SHOP_CLOSED_TITLE ${nextOpenText(it.nextOpenAt, state.zone)}" }
+
     private suspend fun ShiftPhone.assertNothingOpened() {
         assertFalse(isShiftOpen)
         assertTrue("tidak ada shift di server", server.shifts.isEmpty())
@@ -121,7 +124,7 @@ class ShopHoursShiftTest {
     @Test fun `ditolak karena toko tutup, tidak ada shift di mana pun`() = phoneTest { phone ->
         phone.server.hours = opensAtFour
         phone.openShift("300000")
-        assertEquals(closedText, phone.problem)
+        assertEquals(closedText, phone.closedCard)
         phone.assertNothingOpened()
     }
 
@@ -130,13 +133,13 @@ class ShopHoursShiftTest {
         phone.openShift("300000")
         phone.loseConnection()
         phone.openShift("300000")
-        assertEquals(closedText, phone.problem)
+        assertEquals(closedText, phone.closedCard)
         phone.restart()
         phone.openShift("300000")
-        assertEquals("aplikasi ditutup lalu dibuka lagi", closedText, phone.problem)
+        assertEquals("aplikasi ditutup lalu dibuka lagi", closedText, phone.closedCard)
         phone.openShiftPage(cashierId = "kasir-2")
         phone.openShift("300000")
-        assertEquals("ganti akun", closedText, phone.problem)
+        assertEquals("ganti akun", closedText, phone.closedCard)
         phone.assertNothingOpened()
     }
 
@@ -183,6 +186,98 @@ class ShopHoursShiftTest {
         assertTrue(result.toString(), result is OpenShiftResult.OnServer)
         assertNull(phone.shopHours.standingRefusal())
         assertEquals(setOf("setuju-1"), phone.server.usedApprovals)
+    }
+
+    @Test fun `kartu toko tutup tetap ada setelah kembali ke halaman ini, dan hilang bila sudah boleh buka`() = phoneTest { phone ->
+        phone.server.hours = opensAtFour
+        phone.openShift("300000")
+        phone.restart()
+        assertEquals(closedText, phone.closedCard)
+        phone.pass(minutes = 30)
+        phone.shift.onResume()
+        phone.settle()
+        assertNull(phone.closedCard)
+    }
+
+    @Test fun `semua hari libur, tidak ada jadwal buka`() = phoneTest { phone ->
+        phone.server.hours = opensAtFour.copy(days = opensAtFour.days.map { it.copy(closed = true, openTime = null, closeTime = null) })
+        phone.openShift("300000")
+        assertEquals("Toko sedang tutup. Belum ada jadwal buka.", phone.closedCard)
+        phone.loseConnection()
+        phone.pass(minutes = 60 * 24 * 7)
+        phone.openShift("300000")
+        assertFalse(phone.isShiftOpen)
+    }
+
+    // endregion
+    // region PIN pemilik
+
+    private fun ShiftPhone.refusedThenApproved(approval: String = "setuju-1") {
+        openShift("300000")
+        act(KasShiftAction.AskOwnerPin)
+        assertEquals(KasShiftSheet.OwnerApproval("outlet-1"), state.sheet)
+        act(KasShiftAction.OwnerApproved(approval))
+    }
+
+    @Test fun `PIN pemilik benar, shift langsung dibuka tanpa menekan tombol lagi`() = phoneTest { phone ->
+        phone.server.hours = opensAtFour
+        phone.server.approvals += "setuju-1"
+        phone.refusedThenApproved()
+        assertTrue(phone.isShiftOpen)
+        assertNull(phone.closedCard)
+        assertEquals(setOf("setuju-1"), phone.server.usedApprovals)
+        assertEquals(300_000L, phone.server.shifts.single().openingCash)
+        phone.sellCash()
+        phone.assertOneShift(sales = 1)
+    }
+
+    @Test fun `persetujuan kedaluwarsa, shift tidak dibuka dan persetujuannya tidak dipakai lagi`() = phoneTest { phone ->
+        phone.server.hours = opensAtFour
+        phone.server.answers["open"] = FakeShiftServer.refusal(422, "OUTSIDE_BUSINESS_HOURS", """{"nextOpenAt":"2027-01-15T09:00:00Z","shiftOpenFrom":"2027-01-15T08:30:00Z"}""")
+        phone.openShift("300000")
+        phone.server.answers["open"] = FakeShiftServer.refusal(409, "MANAGER_APPROVAL_EXPIRED")
+        phone.act(KasShiftAction.OwnerApproved("setuju-1"))
+        assertEquals("Persetujuan pemilik sudah kedaluwarsa. Silakan minta persetujuan baru.", phone.problem)
+        phone.assertNothingOpened()
+        phone.openShift("300000")
+        assertEquals("dicoba lagi tanpa persetujuan lama", closedText, phone.closedCard)
+        assertNull(phone.problem)
+    }
+
+    @Test fun `internet putus setelah PIN benar, Coba lagi memakai persetujuan yang sama`() = phoneTest { phone ->
+        phone.server.hours = opensAtFour
+        phone.server.approvals += "setuju-1"
+        phone.openShift("300000")
+        phone.server.losesRequestOf += "open"
+        phone.act(KasShiftAction.OwnerApproved("setuju-1"))
+        phone.assertNothingOpened()
+        phone.reconnect()
+        phone.act(KasShiftAction.OpenShift)
+        assertTrue(phone.isShiftOpen)
+        assertEquals(setOf("setuju-1"), phone.server.usedApprovals)
+        phone.assertOneShift(sales = 0)
+    }
+
+    @Test fun `PIN benar tetapi jawaban Buka shift hilang, Coba lagi menemukan shift itu`() = phoneTest { phone ->
+        phone.server.hours = opensAtFour
+        phone.server.approvals += "setuju-1"
+        phone.openShift("300000")
+        phone.server.losesAnswerOf += "open"
+        phone.act(KasShiftAction.OwnerApproved("setuju-1"))
+        assertFalse(phone.isShiftOpen)
+        phone.reconnect()
+        phone.act(KasShiftAction.OpenShift)
+        assertTrue(phone.isShiftOpen)
+        phone.assertOneShift(sales = 0)
+        assertNull("server sudah menerima", phone.shopHours.standingRefusal())
+    }
+
+    @Test fun `uang awal belum diisi, kasir diberi tahu`() = phoneTest { phone ->
+        phone.server.hours = opensAtFour
+        phone.openShift("300000")
+        phone.act(KasShiftAction.OpeningCash(""), KasShiftAction.AskOwnerPin)
+        assertEquals("Isi dulu uang awal di laci.", phone.problem)
+        assertNull(phone.state.sheet)
     }
 
     // endregion
@@ -321,7 +416,7 @@ class ShopHoursShiftTest {
         phone.server.answers["active"] = retrofit2.Response.success(id.dagara.app.data.remote.ApiEnvelope(data = null))
         phone.server.answers["sync-close"] = FakeShiftServer.refusal(500, "INTERNAL_ERROR")
         phone.openShift("200000")
-        assertEquals(closedText, phone.problem)
+        assertEquals(closedText, phone.closedCard)
         assertEquals(1, phone.server.shifts.size)
         assertNull(phone.kasir.shiftService.openShiftOf("kasir-1"))
     }

@@ -46,6 +46,7 @@ private val OPENING_PICKS = listOf(100_000, 200_000, 300_000, 500_000)
 internal fun ShiftOpening(state: KasShiftUiState, last: LastShift?, colors: DagaraColorTokens, onAction: (KasShiftAction) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ShiftWarnings(state, colors, onAction)
+        state.shopClosed?.takeIf { state.canOpenShift }?.let { TokoTutupCard(it, state.zone, state.isBusy, colors, onAction) }
         last?.closedByOther?.let {
             ShiftNotice(KeuanganIcons.Alert, "Shift kamu sudah ditutup", "${it.text(state.now, state.zone)} Buka shift baru untuk berjualan lagi.", "kas-shift-ditutup-orang-lain", colors)
         }

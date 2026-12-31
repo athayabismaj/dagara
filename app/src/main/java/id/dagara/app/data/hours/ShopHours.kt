@@ -42,6 +42,8 @@ class ShopHours(
         outletId()?.let { store.forgetRefusal(it) }
     }
 
+    suspend fun outlet(): String? = outletId()
+
     suspend fun now(): Instant = Instant.ofEpochMilli(clockMillis())
 }
 

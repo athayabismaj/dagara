@@ -109,7 +109,11 @@ class ShiftOpener(
         if (!latest.isServerReachable) return openOnPhone(cashierId, startingCash)
         terminalProblem()?.let { return OpenShiftResult.Refused(it) }
         when (val found = finder.find(cashierId)) {
-            is ActiveShift.OnServer -> return continued(found.session)
+            is ActiveShift.OnServer -> {
+                // Bisa jadi pembukaan yang jawabannya hilang tadi; server sudah menerimanya.
+                gate.hours.forgetRefusal()
+                return continued(found.session)
+            }
             is ActiveShift.OnPhone -> return OpenShiftResult.OnPhone(found.session, isUnreachable = false)
             is ActiveShift.Unknown ->
                 return if (found.isUnreachable()) openOnPhone(cashierId, startingCash) else OpenShiftResult.Refused(found.failure.messageText())
