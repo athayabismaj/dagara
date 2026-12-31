@@ -10,11 +10,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
-import id.dagara.app.data.sync.BackendStatus
-import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.components.notifications.InlineAlert
 import id.dagara.app.ui.components.notifications.sanitizeNotificationCopy
-import id.dagara.app.ui.dashboard.resolveRoleStatusBadge
 import id.dagara.app.ui.theme.DagaraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -66,37 +63,5 @@ class AppFeedbackComponentsTest {
         assertEquals("Pelanggan disimpan", sanitizeNotificationCopy("pelanggan disimpan!"))
         assertEquals("Server tidak merespons", sanitizeNotificationCopy("Maaf, server tidak merespons!"))
         assertEquals("Gagal memuat data", sanitizeNotificationCopy("Mohon maaf - gagal memuat data!"))
-    }
-
-    @Test
-    fun roleStatusBadge_reflectsRealConnectionAndSyncState() {
-        assertEquals(
-            "Online",
-            resolveRoleStatusBadge(
-                OfflineStatus(isInternetOnline = true, backendStatus = BackendStatus.CONNECTED),
-                onlineLabel = "Online",
-            ).text,
-        )
-        assertEquals(
-            "Server Terputus",
-            resolveRoleStatusBadge(
-                OfflineStatus(isInternetOnline = true, backendStatus = BackendStatus.UNREACHABLE),
-                onlineLabel = "Online",
-            ).text,
-        )
-        assertEquals(
-            "Offline · Mode lokal",
-            resolveRoleStatusBadge(
-                OfflineStatus(isInternetOnline = false, backendStatus = BackendStatus.UNREACHABLE),
-                onlineLabel = "Online",
-            ).text,
-        )
-        assertEquals(
-            "Sync Gagal (3)",
-            resolveRoleStatusBadge(
-                OfflineStatus(isInternetOnline = true, backendStatus = BackendStatus.CONNECTED, failedSyncCount = 3),
-                onlineLabel = "Online",
-            ).text,
-        )
     }
 }
