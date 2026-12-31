@@ -67,8 +67,8 @@ internal class KasirPengaturanScreenshotTest(private val ukuran: String, private
     fun profil() = rule.potretKasir("profil", ukuran, layar, gelap) { colors ->
         KasirSettingsShell(pengguna, colors) {
             ProfileScreen(
-                model = ProfileScreenUiModel("Budi Santoso", "KASIR", username = "budi", userId = "KSR-213", storeName = "Toko Bangunan Demo"),
-                onBack = {}, onEditProfileClick = null, onCopyUserId = {}, onChangePasswordClick = {}, onChangePinClick = {}, onLogoutClick = {},
+                model = ProfileScreenUiModel("Budi Santoso", "KASIR", username = "budi", storeName = "Toko Bangunan Demo"),
+                onBack = {}, onEditProfileClick = null, onChangePasswordClick = {}, onChangePinClick = {}, onLogoutClick = {},
                 colors = colors,
             )
         }

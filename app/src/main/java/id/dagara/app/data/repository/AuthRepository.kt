@@ -20,9 +20,7 @@ import id.dagara.app.data.remote.dto.AuthDtoMapper
 import id.dagara.app.data.remote.dto.CashierLoginRequestDto
 import id.dagara.app.data.remote.dto.ChangePasswordRequestDto
 import id.dagara.app.data.remote.dto.ChangePinRequestDto
-import id.dagara.app.data.remote.dto.DeviceSessionDto
 import id.dagara.app.data.remote.dto.ForgotPasswordRequestDto
-import id.dagara.app.data.remote.dto.LogoutRequestDto
 import id.dagara.app.data.remote.dto.OwnerLoginRequestDto
 import id.dagara.app.data.remote.dto.ResetOwnerPinRequestDto
 import id.dagara.app.data.remote.dto.ResetPasswordOtpRequestDto
@@ -130,8 +128,6 @@ interface AuthRepository {
 
     suspend fun logoutCurrentDevice() {}
 
-    suspend fun logoutAllDevices(): RepositoryResult<Unit> = RepositoryResult.Success(Unit)
-
     suspend fun unlock(pin: String): RepositoryResult<PinUnlockResult>
 
     suspend fun verifyCurrentPinLocally(pin: String): RepositoryResult<PinUnlockResult> = unlock(pin)
@@ -163,12 +159,6 @@ interface AuthRepository {
     suspend fun changeMyPassword(oldPassword: String, newPassword: String): RepositoryResult<Unit>
 
     suspend fun changeMyPin(oldPin: String, newPin: String): RepositoryResult<Unit>
-
-    suspend fun getActiveSessions(): RepositoryResult<List<DeviceSessionDto>> =
-        RepositoryResult.Success(emptyList())
-
-    suspend fun revokeSession(familyId: String): RepositoryResult<Unit> =
-        RepositoryResult.Error("UNSUPPORTED", "Cabut sesi tidak didukung.")
 }
 
 private fun RepositoryResult<AuthenticatedSession>.toLoginOutcome(): AuthLoginOutcome = when (this) {
@@ -544,17 +534,6 @@ class RemoteAuthRepository private constructor(
         withContext(ioDispatcher) {
             sessionManager.logout()
         }
-    }
-
-    override suspend fun logoutAllDevices(): RepositoryResult<Unit> {
-        val result = safeApiCall { authApi.logoutAll() }
-            .toRepositoryResult { RepositoryResult.Success(Unit) }
-        if (result is RepositoryResult.Success) {
-            withContext(ioDispatcher) {
-                sessionManager.clearSession()
-            }
-        }
-        return result
     }
 
     override suspend fun unlock(pin: String): RepositoryResult<PinUnlockResult> =
@@ -1023,20 +1002,6 @@ class RemoteAuthRepository private constructor(
         }
         return result
     }
-
-    override suspend fun getActiveSessions(): RepositoryResult<List<DeviceSessionDto>> =
-        withContext(ioDispatcher) {
-            safeApiCall { authApi.getSessions() }.toRepositoryResult { envelope ->
-                RepositoryResult.Success(envelope.data.orEmpty())
-            }
-        }
-
-    override suspend fun revokeSession(familyId: String): RepositoryResult<Unit> =
-        withContext(ioDispatcher) {
-            safeApiCall { authApi.revokeSession(familyId) }.toRepositoryResult {
-                RepositoryResult.Success(Unit)
-            }
-        }
 
     private suspend fun applyAuthenticatedSession(auth: AuthDataDto, requirePin: Boolean = true): AuthLoginOutcome {
         if (!AppAccessPolicy.isSupportedRole(auth.membership.role)) {

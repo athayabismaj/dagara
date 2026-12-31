@@ -901,23 +901,6 @@ class AuthViewModel(
         }
     }
 
-    fun logoutAllDevices(
-        onDone: () -> Unit = {},
-        onError: (String) -> Unit = {},
-    ) {
-        viewModelScope.launch {
-            when (val result = authRepository.logoutAllDevices()) {
-                is RepositoryResult.Success -> {
-                    forceClearUnlockState()
-                    _authState.value = AuthState.Idle
-                    onDone()
-                }
-                is RepositoryResult.Error -> onError(result.message)
-                is RepositoryResult.Exception -> onError("Belum keluar dari semua perangkat. Periksa internet, lalu coba lagi.")
-            }
-        }
-    }
-
     fun onTenantCodeChanged() {
         val current = _authState.value as? AuthState.Error ?: return
         if (current.isFailureBanner) {

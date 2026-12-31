@@ -335,8 +335,7 @@ internal object AppRouteAccessPolicy {
             value == AppRoute.AdminSettings.route ||
                 value == AppRoute.AdminDeviceSettings.route ||
                 value == AppRoute.AdminProfile.route ||
-                value == AppRoute.AdminEditProfile.route ||
-                value == AppRoute.ActiveSessions.route -> AppCapability.BACKOFFICE
+                value == AppRoute.AdminEditProfile.route -> AppCapability.BACKOFFICE
             value == AppRoute.CashierSettings.route || value == AppRoute.AppLock.route -> AppCapability.DEVICE_SETTINGS
             value == AppRoute.CashierProfile.route ||
                 value == AppRoute.Help.route ||

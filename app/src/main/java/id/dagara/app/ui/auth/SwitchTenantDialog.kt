@@ -35,7 +35,6 @@ import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.rememberDagaraColors
 
 internal val LocalOwnerSwitchTenant = staticCompositionLocalOf<(() -> Unit)?> { null }
-internal val LocalLogoutAllDevices = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 fun SwitchTenantModalDialog(

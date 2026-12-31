@@ -24,9 +24,8 @@ class OwnerSettingsMenuTest {
                 ),
                 "Karyawan & perangkat" to listOf("Pengguna & akses", "HP kasir", "Printer & pemindai", "Riwayat aktivitas"),
                 "Data" to listOf("Pengiriman data", "Impor & ekspor data"),
-                "Akun" to listOf("Profil", "Kunci aplikasi", "Sesi login aktif"),
+                "Akun" to listOf("Profil", "Kunci aplikasi"),
                 "Bantuan" to listOf("Bantuan"),
-                "Tindakan berbahaya" to listOf("Keluar semua perangkat"),
             ).toList(),
             menu.toList(),
         )
@@ -37,7 +36,7 @@ class OwnerSettingsMenuTest {
         val all = ServerCapability.OWNER_DEFAULT_SET
         // Server bisa mencabut satu izin; baris yang tersisa tidak boleh menuju halaman yang ditolak.
         (listOf(all) + all.map { all - it }).forEach { capabilities ->
-            sections(capabilities).flatMap { it.items }.mapNotNull { it.id.destination }.forEach { destination ->
+            sections(capabilities).flatMap { it.items }.map { it.id.destination }.forEach { destination ->
                 val route = destination.adminRouteOrNull("OWNER")
                 assertTrue("$destination tidak punya halaman", route != null)
                 assertTrue(
@@ -53,7 +52,6 @@ class OwnerSettingsMenuTest {
         val titles = sections(ServerCapability.KASIR_DEFAULT_SET).map { it.title }
 
         assertFalse(titles.contains("Toko"))
-        assertFalse(titles.contains("Tindakan berbahaya"))
         assertTrue(sections(emptySet()).isEmpty())
     }
 
@@ -61,6 +59,6 @@ class OwnerSettingsMenuTest {
     fun removedTermsAreGone() {
         val text = sections(ServerCapability.OWNER_DEFAULT_SET).flatMap { it.items }.joinToString { "${it.title} ${it.subtitle}" }
 
-        listOf("TTL", "Entitas", "Spooler", "Device", "Server Dev", "Pelanggan &").forEach { assertFalse(it, text.contains(it)) }
+        listOf("TTL", "Entitas", "Spooler", "Device", "Server Dev", "Pelanggan &", "Sesi login", "Keluar semua").forEach { assertFalse(it, text.contains(it)) }
     }
 }

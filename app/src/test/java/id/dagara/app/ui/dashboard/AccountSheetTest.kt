@@ -18,14 +18,12 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.dagara.app.data.sync.OfflineStatus
 import id.dagara.app.ui.auth.LocalSignOut
-import id.dagara.app.ui.auth.logoutAllDevicesMessage
 import id.dagara.app.ui.components.notifications.LocalOfflineStatus
 import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.LocalDagaraColors
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -109,15 +107,6 @@ class AccountSheetTest {
         composeRule.onNodeWithTag("profile-logout-cancel").performClick()
 
         assertTrue(events.isEmpty())
-    }
-
-    @Test
-    fun signingOutEverywhereExplainsWhatHappensToUnsentTransactions() {
-        val message = logoutAllDevicesMessage(unsentCount = 0)
-        assertTrue(message.contains("HP lain mungkin masih menyimpan transaksi yang belum terkirim."))
-        assertTrue(message.contains("tidak terhapus dan bisa dikirim setelah kasirnya masuk lagi"))
-        assertFalse(message.contains("HP ini punya"))
-        assertTrue(logoutAllDevicesMessage(unsentCount = 4).contains("HP ini punya 4 data belum terkirim."))
     }
 
     private fun capture(name: String) = composeRule.onNode(isDialog()).captureRoboImage(

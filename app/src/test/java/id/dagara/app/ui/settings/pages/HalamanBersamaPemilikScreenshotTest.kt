@@ -92,10 +92,9 @@ internal class HalamanBersamaPemilikScreenshotTest(private val ukuran: String, p
     @Test
     fun profil() = render("profil") {
         ProfileScreen(
-            model = ProfileScreenUiModel("Hendra Wijaya", "OWNER", "hendra@usaha.id", userId = "OWN-540", storeName = "TB Maju Jaya"),
+            model = ProfileScreenUiModel("Hendra Wijaya", "OWNER", "hendra@usaha.id", storeName = "TB Maju Jaya"),
             onBack = {},
             onEditProfileClick = {},
-            onCopyUserId = {},
             onChangePasswordClick = {},
             onChangePinClick = {},
             onLogoutClick = {},

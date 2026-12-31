@@ -1,11 +1,5 @@
 package id.dagara.app.ui.settings
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -38,10 +31,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
@@ -56,7 +47,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -94,8 +84,6 @@ import id.dagara.app.ui.components.notifications.isReduceMotionEnabled
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.PlusJakartaSans
 import java.util.Locale
-import kotlin.math.abs
-import kotlinx.coroutines.delay
 
 internal object ProfileDimens {
     val hpBreakpoint = 600.dp
@@ -148,7 +136,6 @@ internal data class ProfileScreenUiModel(
     val role: String = "OWNER",
     val email: String? = null,
     val username: String? = null,
-    val userId: String = "OWN-001",
     val storeName: String = "",
 ) {
     val isOwner: Boolean
@@ -201,34 +188,6 @@ internal fun formatProfileInitials(name: String): String {
         words.size == 1 -> words[0].take(2).uppercase(Locale.ROOT)
         else -> "PT"
     }
-}
-
-internal fun formatShortProfileUserId(
-    rawId: String?,
-    role: String?,
-    username: String? = null,
-): String {
-    val trimmed = rawId?.trim().orEmpty()
-    val shortCodeRegex = Regex("^[A-Za-z]{2,5}-\\d{2,6}$")
-    if (trimmed.matches(shortCodeRegex)) {
-        return trimmed.uppercase(Locale.ROOT)
-    }
-    if (trimmed.isNotEmpty() && trimmed.length <= 12 && !trimmed.contains('-')) {
-        return trimmed
-    }
-    val prefix = when (role?.trim()?.lowercase(Locale.ROOT)) {
-        "owner" -> "OWN"
-        else -> "KSR"
-    }
-    val digits = trimmed.filter(Char::isDigit)
-    val suffix = if (digits.length >= 3) {
-        digits.takeLast(3)
-    } else {
-        val seed = (trimmed.ifEmpty { username?.trim().orEmpty() }).ifEmpty { "001" }
-        val num = if (digits.isNotEmpty()) digits.toIntOrNull() ?: 1 else (abs(seed.hashCode()) % 900) + 100
-        num.toString().padStart(3, '0').takeLast(3)
-    }
-    return "$prefix-$suffix"
 }
 
 internal fun resolveProfileStoreName(candidate: String?): String? {

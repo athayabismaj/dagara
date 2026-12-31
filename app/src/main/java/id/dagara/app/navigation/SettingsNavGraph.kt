@@ -13,7 +13,6 @@ import id.dagara.app.data.session.SessionUser
 import id.dagara.app.ui.auth.AuthViewModel
 import id.dagara.app.ui.dashboard.owner.OwnerSettingsRoute
 import id.dagara.app.ui.help.HelpRoute
-import id.dagara.app.ui.security.ActiveSessionsRoute
 import id.dagara.app.ui.settings.pages.CashierDevicesRoute
 import id.dagara.app.ui.settings.pages.BusinessHoursRoute
 import id.dagara.app.ui.settings.pages.CashRoundingRoute
@@ -82,7 +81,6 @@ internal fun NavGraphBuilder.settingsGraph(
     page(AppRoute.AdminDeviceSettings) { DeviceSettingsRoute(it) }
     page(AppRoute.CashierSettings) { DeviceSettingsRoute(it) }
     page(AppRoute.AppLock) { ScreenLockRoute(it) }
-    page(AppRoute.ActiveSessions) { ActiveSessionsRoute(it) }
     page(AppRoute.AdminDataTransfer) { host ->
         fun openIfAllowed(route: AppRoute) = { open(route.route) }.takeIf { AppRouteAccessPolicy.isAllowed(route.route, host.user) }
         DataTransferRoute(host, onImport = openIfAllowed(AppRoute.DataImport), onExport = openIfAllowed(AppRoute.DataExport))

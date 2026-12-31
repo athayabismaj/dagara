@@ -719,16 +719,18 @@ private fun DetailUserBody(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            OwnerUserSessionsSection(
-                sessions = memberSessions,
-                isLoading = isLoadingSessions,
-                errorMessage = sessionsErrorMessage,
-                revokingFamilyId = revokingFamilyId,
-                onRetrySessions = onRetrySessions,
-                onRevokeSession = onRevokeMemberSession,
-            )
+            if (!isCurrentOwnerSelf) {
+                OwnerUserSessionsSection(
+                    sessions = memberSessions,
+                    isLoading = isLoadingSessions,
+                    errorMessage = sessionsErrorMessage,
+                    revokingFamilyId = revokingFamilyId,
+                    onRetrySessions = onRetrySessions,
+                    onRevokeSession = onRevokeMemberSession,
+                )
 
-            Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(28.dp))
+            }
 
             if (isCurrentOwnerSelf) {
                 Text(

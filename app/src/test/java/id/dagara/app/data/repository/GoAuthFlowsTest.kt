@@ -12,7 +12,6 @@ import id.dagara.app.data.remote.dto.AuthUserDto
 import id.dagara.app.data.remote.dto.CashierLoginRequestDto
 import id.dagara.app.data.remote.dto.ChangePasswordRequestDto
 import id.dagara.app.data.remote.dto.ChangePinRequestDto
-import id.dagara.app.data.remote.dto.DeviceSessionDto
 import id.dagara.app.data.remote.dto.ForgotPasswordDataDto
 import id.dagara.app.data.remote.dto.ForgotPasswordRequestDto
 import id.dagara.app.data.remote.dto.LogoutRequestDto
@@ -133,7 +132,7 @@ class GoAuthFlowsTest {
     }
 
     @Test
-    fun forgotPasswordOtpAndOwnerTenantsSwitchAndLogoutAllWorkCleanly() = runTest(dispatcher) {
+    fun forgotPasswordOtpAndOwnerTenantsSwitchWorkCleanly() = runTest(dispatcher) {
         val tokenStore = MemoryAuthTokenStore().apply {
             saveTokens("acc-1", "ref-1")
             saveSessionUser(SessionUser("Owner", "OWNER", true, userId = "o1", tenantId = "t1", tenantCode = "toko-a", tenantName = "Toko A"))
@@ -161,10 +160,6 @@ class GoAuthFlowsTest {
         val switchRes = repo.switchTenant("toko-b")
         assertTrue(switchRes is AuthLoginOutcome.Success)
         assertEquals("toko-b", tokenStore.readSessionUser()?.tenantCode)
-
-        val logoutAllRes = repo.logoutAllDevices()
-        assertTrue(logoutAllRes is RepositoryResult.Success)
-        assertFalse(sessionManager.hasAccessToken())
     }
 
     @Test
@@ -213,32 +208,12 @@ class GoAuthFlowsTest {
         wallMillis += 1L
         assertTrue(ttlService.unlock("258014") is RepositoryResult.Error)
     }
-
-    @Test
-    fun activeSessionsUsesDirectArrayEnvelopeAndRevokesSession() = runTest {
-        val store = MemoryAuthTokenStore().apply {
-            saveTokens("acc-1", "ref-1")
-            saveSessionUser(SessionUser("Owner", "OWNER", true, userId = "o1", tenantId = "t1"))
-        }
-        val api = ProgrammableAuthApi()
-        val repo = RemoteAuthRepository(SessionManager(store), { api }, { "dev-1" }, dispatcher)
-
-        val sessions = (repo.getActiveSessions() as RepositoryResult.Success).data
-        assertEquals(2, sessions.size)
-        assertTrue(sessions.first().current)
-        assertEquals("fam-2", sessions[1].familyId)
-
-        val revoke = repo.revokeSession("fam-2")
-        assertTrue(revoke is RepositoryResult.Success)
-        assertEquals("fam-2", api.lastRevokedFamilyId)
-    }
 }
 
 private class ProgrammableAuthApi : AuthApi {
     var lastOwnerLogin: OwnerLoginRequestDto? = null
     var lastOtpReset: ResetPasswordOtpRequestDto? = null
     var lastResetOwnerPin: ResetOwnerPinRequestDto? = null
-    var lastRevokedFamilyId: String? = null
     var returnTokensOnPasswordChange: Boolean = true
     var failGetTenants: Boolean = false
     var throwOfflineOnUnlock: Boolean = false
@@ -330,9 +305,6 @@ private class ProgrammableAuthApi : AuthApi {
     override suspend fun logout(request: LogoutRequestDto): Response<ApiEnvelope<JsonObject>> =
         Response.success(ApiEnvelope(data = JsonObject(emptyMap())))
 
-    override suspend fun logoutAll(): Response<ApiEnvelope<JsonObject>> =
-        Response.success(ApiEnvelope(data = JsonObject(emptyMap())))
-
     override suspend fun getMe(): Response<ApiEnvelope<MeDataDto>> =
         Response.success(
             ApiEnvelope(
@@ -384,37 +356,6 @@ private class ProgrammableAuthApi : AuthApi {
     override suspend fun verifyPinResetCode(request: id.dagara.app.data.remote.dto.VerifyPinResetCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.VerifyPinResetCodeDataDto>> = error("unused")
 
     override suspend fun resetPinWithCode(request: id.dagara.app.data.remote.dto.ResetPinWithCodeRequestDto): Response<ApiEnvelope<id.dagara.app.data.remote.dto.ResetPinWithCodeDataDto>> = error("unused")
-
-    override suspend fun getSessions(): Response<ApiEnvelope<List<DeviceSessionDto>>> =
-        Response.success(
-            ApiEnvelope(
-                data = listOf(
-                    DeviceSessionDto(
-                        familyId = "fam-1",
-                        deviceId = "dev-1",
-                        clientType = "android",
-                        createdAt = "2026-12-10T00:00:00Z",
-                        lastUsedAt = "2026-12-13T00:00:00Z",
-                        expiresAt = "2026-12-20T00:00:00Z",
-                        current = true,
-                    ),
-                    DeviceSessionDto(
-                        familyId = "fam-2",
-                        deviceId = "dev-2",
-                        clientType = "android",
-                        createdAt = "2026-12-11T00:00:00Z",
-                        lastUsedAt = "2026-12-12T00:00:00Z",
-                        expiresAt = "2026-12-21T00:00:00Z",
-                        current = false,
-                    ),
-                )
-            )
-        )
-
-    override suspend fun revokeSession(familyId: String): Response<ApiEnvelope<JsonObject>> {
-        lastRevokedFamilyId = familyId
-        return Response.success(ApiEnvelope(data = JsonObject(emptyMap())))
-    }
 }
 
 private class MemoryAuthTokenStore : TokenStore {

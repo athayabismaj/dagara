@@ -58,7 +58,6 @@ import id.dagara.app.data.repository.v1.DashboardReport
 import id.dagara.app.data.sync.runSuspendCatching
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.effectiveCapabilitiesFor
-import id.dagara.app.ui.auth.LocalLogoutAllDevices
 import id.dagara.app.ui.auth.LocalOwnerSwitchTenant
 import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.common.displayStoreName
@@ -102,7 +101,6 @@ internal fun OwnerSettingsRoute(
     val appContainer = (context.applicationContext as? DagaraApplication)?.appContainer
     val destinationNavigator = LocalAdminDestinationNavigator.current
     val switchTenantClick = LocalOwnerSwitchTenant.current
-    val logoutAllClick = LocalLogoutAllDevices.current
     val lockScreenClick = onLockScreenClick ?: LocalOwnerLockScreen.current
     val accountContext = rememberOwnerAccountContextState()
     val scope = rememberCoroutineScope()
@@ -223,7 +221,7 @@ internal fun OwnerSettingsRoute(
                 OwnerNotificationDestination.DEVICE_SETTINGS -> navigateDest(AdminDestination.DeviceSettings)
             }
         },
-        onItemClick = { item -> item.destination?.let(::navigateDest) ?: logoutAllClick?.invoke() },
+        onItemClick = { item -> navigateDest(item.destination) },
     )
 }
 
@@ -426,7 +424,7 @@ private fun OwnerSettingsRow(
         Icon(
             imageVector = row.icon,
             contentDescription = null,
-            tint = if (row.isDanger) colors.merah else colors.teksKedua,
+            tint = colors.teksKedua,
             modifier = Modifier.size(20.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
@@ -436,7 +434,7 @@ private fun OwnerSettingsRow(
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (row.isDanger) colors.merah else colors.teks,
+                    color = colors.teks,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

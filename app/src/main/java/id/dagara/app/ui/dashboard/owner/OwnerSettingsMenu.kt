@@ -8,7 +8,6 @@ import androidx.compose.material.icons.outlined.Percent
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
 import id.dagara.app.navigation.AppAccessPolicy
@@ -16,7 +15,7 @@ import id.dagara.app.navigation.AppCapability
 import id.dagara.app.ui.dashboard.admin.AdminDestination
 
 /** Isi halaman Pengaturan pemilik. [destination] `null` = tindakan, bukan halaman. */
-internal enum class OwnerSettingsItemId(val destination: AdminDestination?) {
+internal enum class OwnerSettingsItemId(val destination: AdminDestination) {
     STORE_IDENTITY(AdminDestination.StoreSettings),
     TAX(AdminDestination.TaxSettings),
     PAYMENT(AdminDestination.PaymentSettings),
@@ -33,9 +32,7 @@ internal enum class OwnerSettingsItemId(val destination: AdminDestination?) {
     SYNC(AdminDestination.SyncCenter),
     DATA_TRANSFER(AdminDestination.DataTransfer),
     PROFILE(AdminDestination.Profile),
-    ACTIVE_SESSIONS(AdminDestination.ActiveSessions),
     HELP(AdminDestination.Help),
-    LOGOUT_ALL_DEVICES(null),
 }
 
 @Immutable
@@ -46,7 +43,6 @@ internal data class OwnerSettingsRowModel(
     val icon: ImageVector,
     val badgeText: String? = null,
     val badgeTone: OwnerSettingsBadgeTone = OwnerSettingsBadgeTone.NONE,
-    val isDanger: Boolean = false,
 )
 
 internal enum class OwnerSettingsBadgeTone {
@@ -146,24 +142,11 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
             AppCapability.DEVICE_SETTINGS to OwnerSettingsRowModel(
                 OwnerSettingsItemId.APP_LOCK, "Kunci aplikasi", "Kunci otomatis dan sidik jari", Icons.Outlined.Lock,
             ),
-            AppCapability.BACKOFFICE to OwnerSettingsRowModel(
-                OwnerSettingsItemId.ACTIVE_SESSIONS, "Sesi login aktif", "HP yang sedang masuk ke akunmu", Icons.Outlined.Shield,
-            ),
         ),
         section(
             "Bantuan",
             AppCapability.BACKOFFICE to OwnerSettingsRowModel(
                 OwnerSettingsItemId.HELP, "Bantuan", "Panduan, hubungi kami, dan versi aplikasi", Icons.AutoMirrored.Outlined.HelpOutline,
-            ),
-        ),
-        section(
-            "Tindakan berbahaya",
-            AppCapability.BACKOFFICE to OwnerSettingsRowModel(
-                id = OwnerSettingsItemId.LOGOUT_ALL_DEVICES,
-                title = "Keluar semua perangkat",
-                subtitle = "Semua HP harus masuk lagi",
-                icon = Icons.Outlined.Lock,
-                isDanger = true,
             ),
         ),
     ).filter { it.items.isNotEmpty() }
