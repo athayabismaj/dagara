@@ -61,6 +61,8 @@ class CatalogSyncRepository(
     private val receiptMediaLocalCache: ReceiptMediaLocalCache? = null,
     /** `true` hanya selama pemilik yang masuk; selain itu harga beli tidak pernah ditulis ke HP. */
     private val storesCost: () -> Boolean = { false },
+    /** Jam buka toko ikut disegarkan; gagal di sini tidak menggagalkan sinkron. */
+    private val refreshBusinessHours: suspend (outletId: String) -> Unit = {},
 ) {
     private val mutex = Mutex()
     private val unsentStock = UnsentStockReader({ database.transactionItemDao() })
@@ -275,6 +277,7 @@ class CatalogSyncRepository(
             receiptLogoUrl = dto.outlet.receiptLogoUrl,
             qrisUrl = dto.outlet.qrisUrl,
         )
+        refreshBusinessHours(dto.outlet.id)
     }
 
     companion object {

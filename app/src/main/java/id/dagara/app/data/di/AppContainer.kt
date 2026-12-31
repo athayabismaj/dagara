@@ -173,6 +173,8 @@ interface AppContainer {
     val terminalRepository: id.dagara.app.data.repository.v1.TerminalRepository
     val storeSettingsRepository: id.dagara.app.data.repository.v1.StoreSettingsRepository
     val documentSettingsRepository: id.dagara.app.data.repository.v1.DocumentSettingsRepository
+    val businessHoursStore: id.dagara.app.data.hours.BusinessHoursStore
+    val businessHoursRepository: id.dagara.app.data.hours.BusinessHoursRepository
     val bankAccountRepository: id.dagara.app.data.repository.v1.BankAccountRepository
     val onboardingRepository: id.dagara.app.data.repository.v1.OnboardingRepository
     val receiptMediaLocalCache: id.dagara.app.data.media.ReceiptMediaLocalCache
@@ -476,6 +478,7 @@ class DefaultAppContainer(
             outletApiProvider = { networkModule.outletV1Api },
             receiptMediaLocalCache = receiptMediaLocalCache,
             storesCost = { sessionManager.readSessionUser()?.canSeeStockValue() == true },
+            refreshBusinessHours = { outletId -> businessHoursRepository.load(outletId) },
         )
     }
 
@@ -1001,6 +1004,17 @@ class DefaultAppContainer(
             settingsApiProvider = { networkModule.settingsV1Api },
             localAppSettingsDataSource = localAppSettingsDataSource,
             sessionManager = sessionManager,
+        )
+    }
+
+    override val businessHoursStore: id.dagara.app.data.hours.BusinessHoursStore by lazy {
+        id.dagara.app.data.hours.BusinessHoursStore(localDatabase.appSettingDao())
+    }
+
+    override val businessHoursRepository: id.dagara.app.data.hours.BusinessHoursRepository by lazy {
+        id.dagara.app.data.hours.V1BusinessHoursRepository(
+            apiProvider = { networkModule.businessHoursV1Api },
+            store = businessHoursStore,
         )
     }
 

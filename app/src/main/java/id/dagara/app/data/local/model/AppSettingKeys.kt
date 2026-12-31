@@ -72,5 +72,9 @@ object AppSettingKeys {
     const val PURCHASE_VOID_REMINDER_PREFIX = "purchase_void_reminder_"
     /** Nama akun yang pernah masuk di HP ini, per pengguna. */
     const val DEVICE_USER_NAME_PREFIX = "device_user_name_"
+    /** Jam buka terakhir dari server, per toko. */
+    const val BUSINESS_HOURS_PREFIX = "business_hours_"
+    /** Jawaban server bahwa toko sedang tutup, per toko. Sengaja tidak ikut terhapus saat ganti usaha. */
+    const val SHOP_CLOSED_REFUSAL_PREFIX = "shop_closed_refusal_"
     const val ONBOARDING_FULLSCREEN_SEEN_PREFIX = "onboarding_fullscreen_seen_"
 }

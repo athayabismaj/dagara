@@ -257,6 +257,9 @@ class NetworkModule(
     val catalogV1Api: CatalogV1Api by lazy { retrofit.create(CatalogV1Api::class.java) }
     val inventoryV1Api: InventoryV1Api by lazy { retrofit.create(InventoryV1Api::class.java) }
     val outletV1Api: OutletV1Api by lazy { retrofit.create(OutletV1Api::class.java) }
+    val businessHoursV1Api: id.dagara.app.data.remote.v1.BusinessHoursV1Api by lazy {
+        retrofit.create(id.dagara.app.data.remote.v1.BusinessHoursV1Api::class.java)
+    }
     val bankAccountV1Api: id.dagara.app.data.remote.v1.BankAccountV1Api by lazy {
         retrofit.create(id.dagara.app.data.remote.v1.BankAccountV1Api::class.java)
     }
