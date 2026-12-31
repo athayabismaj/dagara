@@ -132,7 +132,8 @@ internal class KasShiftViewModel(
         val uncertain = sources.recorder.uncertain()
         state.update { it.copy(uncertain = uncertain, now = Instant.ofEpochMilli(clockMillis()), zone = zone()) }
         val refusal = sources.hours?.standingRefusal()
-        state.update { it.copy(shopClosed = refusal?.let { closed -> ShopClosed(closed.nextOpenAt) }) }
+        val isOutsideHours = isOutsideHours()
+        state.update { it.copy(shopClosed = refusal?.let { closed -> ShopClosed(closed.nextOpenAt) }, isOutsideHours = isOutsideHours) }
         loader.load(isQuiet).collect { loaded -> show(loaded) }
         val alert = loader.ageAlert(clockMillis())
         state.update { it.copy(ageAlert = alert) }
@@ -186,7 +187,9 @@ internal class KasShiftViewModel(
             is OpenShiftResult.OnPhone -> {
                 if (result.isUnreachable) sources.connection.markServerUnreachable()
                 onQueued()
-                afterOpening(SENT_LATER)
+                // Kasir harus tahu juga bila internetnya baru putus saat Buka shift ditekan.
+                val isOnRecord = result.isUnreachable && isOutsideHours()
+                afterOpening(if (isOnRecord) "$OUTSIDE_HOURS_RECORDED. $SENT_LATER" else SENT_LATER)
             }
             is OpenShiftResult.ShopClosed -> state.update { it.copy(shopClosed = ShopClosed(result.nextOpenAt)) }
             is OpenShiftResult.Refused -> {
@@ -197,6 +200,8 @@ internal class KasShiftViewModel(
             }
         }
     }
+
+    private suspend fun isOutsideHours(): Boolean = sources.hours?.isOutsideHours() == true
 
     private suspend fun afterOpening(detail: String?) {
         approvalId = null
@@ -389,6 +394,7 @@ internal class KasShiftViewModel(
 
     private companion object {
         const val SENT_LATER = "Akan dikirim saat ada internet"
+        const val OUTSIDE_HOURS_RECORDED = "Di luar jam buka, dicatat untuk pemilik"
         const val CASH_REQUIRED = "Isi dulu uang awal di laci."
         const val APPROVAL_CODES = "MANAGER_APPROVAL"
     }

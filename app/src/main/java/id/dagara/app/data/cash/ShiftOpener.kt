@@ -145,7 +145,7 @@ class ShiftOpener(
     }
 
     private suspend fun openOnline(gate: HoursGate, cashierId: String, startingCash: BigDecimal, approvalId: String?): OpenShiftResult {
-        val cash = startingCash.wholeRupiahOrNull() ?: return OpenShiftResult.Refused("Modal awal harus rupiah bulat.")
+        val cash = startingCash.wholeRupiahOrNull() ?: return OpenShiftResult.Refused("Uang awal harus rupiah bulat.")
         val opening = gate.openings.begin(cash, approvalId)
         var sent = gate.openings.send(opening)
         if (sent == OnlineOpenResult.Unknown) {

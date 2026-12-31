@@ -79,6 +79,14 @@ class KasShiftScreenshotTest {
     @Test @Config(qualifiers = MENDATAR) fun mendatarTokoTutup() = layar("mendatar_toko_tutup", tutupToko)
     @Test @Config(qualifiers = MENDATAR_GELAP) fun mendatarTokoTutupGelap() = layar("mendatar_toko_tutup_gelap", tutupToko)
 
+    private val diLuarJam = sampleClosed.copy(isOffline = true, isOutsideHours = true)
+    @Test fun diLuarJam() = layar("di_luar_jam", diLuarJam)
+    @Test @Config(qualifiers = GELAP) fun diLuarJamGelap() = layar("di_luar_jam_gelap", diLuarJam)
+    @Test @Config(qualifiers = MENDATAR) fun mendatarDiLuarJam() = layar("mendatar_di_luar_jam", diLuarJam)
+    @Test fun lewatTutup() = layar("lewat_tutup", sampleRunning.copy(isPastClosing = true))
+    @Test @Config(qualifiers = GELAP) fun lewatTutupGelap() = layar("lewat_tutup_gelap", sampleRunning.copy(isPastClosing = true))
+    @Test @Config(qualifiers = MENDATAR) fun mendatarLewatTutup() = layar("mendatar_lewat_tutup", sampleRunning.copy(isPastClosing = true))
+
     private fun pin(nama: String) = tangkap(nama) {
         KasirShell("Budi Santoso", "KASIR", KasirMenu.KAS_SHIFT, {}) { KasShiftScreen(tutupToko, onAction = {}) }
         PersetujuanBukaShiftSheet(

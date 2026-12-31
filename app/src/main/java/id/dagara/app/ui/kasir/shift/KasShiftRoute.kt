@@ -71,6 +71,7 @@ internal fun KasShiftRoute(user: SessionUser, container: AppContainer, onBack: (
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     NotifOnce(state.notice, { viewModel.onAction(KasShiftAction.DismissNotice) }) { it }
+    val isPastClosing = rememberPastClosing(container.shopHours, state.running?.session?.openedAt)
     val navigator = LocalKasirNavigator.current
     val uncertainOrders = LocalUncertainOrders.current
     var isWhatsAppOpen by rememberSaveable { mutableStateOf(false) }
@@ -89,7 +90,7 @@ internal fun KasShiftRoute(user: SessionUser, container: AppContainer, onBack: (
 
     KasirShell(userName = user.name, role = user.role, activeMenu = KasirMenu.KAS_SHIFT, onLogout = onLogout, canLeave = { !state.isBusy }) {
         KasShiftScreen(
-            state = state,
+            state = state.copy(isPastClosing = isPastClosing),
             onAction = { action ->
                 when (action) {
                     KasShiftAction.Back -> onBack()

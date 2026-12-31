@@ -1,7 +1,9 @@
 package id.dagara.app.ui.kasir.shift
 
 import android.app.Application
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -9,6 +11,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import id.dagara.app.data.hours.BusinessHoursStore
+import id.dagara.app.data.hours.FakeBusinessHoursApi
+import id.dagara.app.data.hours.ShopHours
+import id.dagara.app.data.hours.V1BusinessHoursRepository
+import id.dagara.app.data.hours.hoursDto
+import id.dagara.app.data.hours.jakarta
+import id.dagara.app.data.hours.weekHours
+import id.dagara.app.data.local.database.TbTerminalDatabase
 import id.dagara.app.data.model.CreateManagerApprovalCommand
 import id.dagara.app.data.model.ManagerApprovalAction
 import id.dagara.app.data.model.ManagerApprovalGrant
@@ -23,6 +35,7 @@ import id.dagara.app.ui.kasir.shift.components.PersetujuanBukaShiftDialog
 import id.dagara.app.ui.kasir.shift.components.openShiftApproval
 import id.dagara.app.ui.theme.DagaraTheme
 import java.time.Instant
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -76,6 +89,53 @@ class TokoTutupTest {
     @Test fun `pemilik dan admin tidak ditawari membuka shift`() {
         show(closed.copy(canOpenShift = false))
         rule.onNodeWithTag("kas-shift-toko-tutup").assertDoesNotExist()
+    }
+
+    @Test fun `offline di luar jam, kasir diberi tahu dan tombolnya tetap hidup`() {
+        show(closed.copy(shopClosed = null, isOffline = true, isOutsideHours = true))
+        rule.onNodeWithText("Di luar jam buka toko.", substring = true).assertExists()
+        rule.onNodeWithText("Shift tetap bisa dibuka, dan ini dicatat untuk pemilik.", substring = true).assertExists()
+        rule.onNodeWithTag("kas-shift-buka").assertIsEnabled()
+    }
+
+    @Test fun `online di luar jam, server yang menjawab sehingga tidak ada pemberitahuan`() {
+        show(closed.copy(shopClosed = null, isOutsideHours = true))
+        rule.onNodeWithTag("kas-shift-di-luar-jam").assertDoesNotExist()
+    }
+
+    @Test fun `setelah ditolak, kartu tutup menggantikan pemberitahuan offline`() {
+        show(closed.copy(isOffline = true, isOutsideHours = true))
+        rule.onNodeWithTag("kas-shift-di-luar-jam").assertDoesNotExist()
+        rule.onNodeWithTag("kas-shift-toko-tutup").assertExists()
+    }
+
+    @Test fun `lewat jam tutup, satu baris kecil di bawah Shift berjalan`() {
+        show(sampleRunning.copy(isPastClosing = true))
+        rule.onNodeWithText("Sudah lewat jam tutup. Jangan lupa tutup shift.").assertExists()
+    }
+
+    @Test fun `pengingat shift kemarin sudah tampil, baris lewat jam tutup tidak ikut`() {
+        show(sampleRunning.copy(isPastClosing = true, now = shiftNow.plusSeconds(86_400)))
+        rule.onNodeWithTag("kas-shift-lama").assertExists()
+        rule.onNodeWithTag("kas-shift-lewat-tutup").assertDoesNotExist()
+    }
+
+    @Test fun `baris muncul sendiri saat jam tutup lewat selagi halamannya terbuka`() {
+        var now = jakarta("2027-01-15 20:59:30")
+        val hours = weekHours("08:00", "21:00")
+        val dto = hoursDto()
+        val dao = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), TbTerminalDatabase::class.java)
+            .allowMainThreadQueries().setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }.build().appSettingDao()
+        val store = BusinessHoursStore(dao)
+        runBlocking { store.save(dto) }
+        val shopHours = ShopHours({ hours.outletId }, V1BusinessHoursRepository({ FakeBusinessHoursApi() }, store), store, { now.toEpochMilli() })
+        rule.mainClock.autoAdvance = false
+        rule.setContent { Text(if (rememberPastClosing(shopHours, "2027-01-15T08:00:00+07:00")) "lewat" else "belum") }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("belum").assertExists()
+        now = jakarta("2027-01-15 21:00:30")
+        rule.mainClock.advanceTimeBy(60_000)
+        rule.onNodeWithText("lewat").assertExists()
     }
 
     private fun showPin(onApproved: (String) -> Unit) {

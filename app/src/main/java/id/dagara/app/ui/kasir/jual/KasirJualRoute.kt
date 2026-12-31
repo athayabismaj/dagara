@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.dagara.app.data.hours.ShopHours
 import id.dagara.app.data.repository.ManagerApprovalRepository
 import id.dagara.app.navigation.effectiveCapabilitiesFor
 import id.dagara.app.ui.checkout.CheckoutEvent
@@ -32,6 +33,7 @@ import id.dagara.app.ui.kasir.shell.LocalKasirSidebarSignals
 import id.dagara.app.ui.kasir.shell.buildKasirSidebar
 import id.dagara.app.ui.kasir.shell.hasAnyMark
 import id.dagara.app.ui.kasir.shell.rememberKasirDrawerState
+import id.dagara.app.ui.kasir.shift.rememberPastClosing
 import id.dagara.app.ui.produk.shared.OnScreenResumed
 import kotlinx.coroutines.delay
 
@@ -44,6 +46,7 @@ internal fun KasirJualRoute(
     role: String,
     viewModel: CheckoutViewModel,
     managerApprovalRepository: ManagerApprovalRepository,
+    shopHours: ShopHours,
     onCartClick: () -> Unit,
     onPayClick: () -> Unit,
     onLogout: () -> Unit,
@@ -142,6 +145,7 @@ internal fun KasirJualRoute(
                 isPrinterMissing = sidebarSignals.isPrinterConfigured == false,
                 isPrinterFailing = sidebarSignals.isPrinterFailing,
                 otherUsersUnsentCount = sidebarSignals.otherUsersUnsentCount,
+                isPastClosing = rememberPastClosing(shopHours, state.activeCashSession?.openedAt),
             ),
             isSearchOpen = isSearchOpen,
             actions = actions,

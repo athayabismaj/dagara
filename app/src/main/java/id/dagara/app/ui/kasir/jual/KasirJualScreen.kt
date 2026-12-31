@@ -74,6 +74,8 @@ internal data class KasirJualSignals(
     val isPrinterMissing: Boolean = false,
     val isPrinterFailing: Boolean = false,
     val otherUsersUnsentCount: Int = 0,
+    /** Shift ini masih berjalan setelah jam tutup toko. */
+    val isPastClosing: Boolean = false,
 )
 
 /** Layar Kasir: daftar produk, dan keranjang di bilah bawah (HP) atau panel samping (tablet). */
@@ -269,6 +271,8 @@ private fun KasirCatalog(
                 )
             })
         }
+        // Pengingat shift yang belum ditutup di atas sudah menyuruh hal yang sama.
+        if (signals.isPastClosing && state.hasActiveCashSession && shiftDate == null) add("lewat-jam-tutup" to { KasirPastClosing(colors) })
         if (freshness != null) add("umur-data" to { KasirFreshness(freshness, colors) })
     }
 

@@ -44,6 +44,18 @@ class ShopHours(
 
     suspend fun outlet(): String? = outletId()
 
+    /** Di luar jam buka menurut data terakhir di HP, tanpa izin pemilik yang masih berlaku. */
+    suspend fun isOutsideHours(): Boolean {
+        val hours = saved() ?: return false
+        val now = now()
+        return !hours.allowsShiftOpenAt(now) && hours.activePermit?.isActiveAt(now) != true
+    }
+
+    /** Shift yang dibuka pada [openedAt] masih berjalan setelah jam tutup. */
+    suspend fun isPastClosing(openedAt: Instant): Boolean = saved()?.isPastClosingFor(openedAt, now()) == true
+
+    private suspend fun saved(): BusinessHours? = outletId()?.let { store.read(it) }
+
     suspend fun now(): Instant = Instant.ofEpochMilli(clockMillis())
 }
 

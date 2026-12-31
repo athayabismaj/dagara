@@ -4,6 +4,7 @@ import android.app.Application
 import id.dagara.app.data.cash.FakeShiftServer
 import id.dagara.app.data.cash.OpenShiftResult
 import id.dagara.app.data.hours.hoursDto
+import id.dagara.app.data.remote.v1.BusinessHoursDto
 import id.dagara.app.data.remote.v1.ShiftPermitDto
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
@@ -370,6 +371,79 @@ class ShopHoursShiftTest {
         assertTrue(phone.isShiftOpen)
         assertEquals("diulang dengan kunci yang sama", 2, phone.server.calls.count { it == "open" })
         phone.assertOneShift(sales = 0)
+    }
+
+    // endregion
+    // region Tanpa internet di luar jam
+
+    /** Jam buka terakhir sudah tersimpan di HP, seperti setelah sinkron harian. */
+    private suspend fun ShiftPhone.knowsHours(hours: BusinessHoursDto) {
+        server.hours = hours
+        hoursStore.save(hours)
+    }
+
+    @Test fun `tanpa internet di luar jam, shift tetap bisa dibuka dan kasir diberi tahu`() = phoneTest { phone ->
+        phone.knowsHours(opensAtFour)
+        phone.loseConnection()
+        phone.restart()
+        assertTrue(phone.state.isOutsideHours && phone.state.isOffline)
+        assertNull(phone.closedCard)
+        phone.openShift("300000")
+        assertTrue(phone.isShiftOpen)
+        assertEquals("Di luar jam buka, dicatat untuk pemilik. Akan dikirim saat ada internet", phone.state.notice?.detail)
+        phone.sellCash()
+        phone.reconnect()
+        phone.syncAll()
+        phone.assertOneShift(sales = 1)
+    }
+
+    @Test fun `tanpa internet pada jam buka, tidak ada pemberitahuan`() = phoneTest { phone ->
+        phone.knowsHours(openNow)
+        phone.loseConnection()
+        phone.restart()
+        assertFalse(phone.state.isOutsideHours)
+        phone.openShift("300000")
+        assertEquals("Akan dikirim saat ada internet", phone.state.notice?.detail)
+    }
+
+    @Test fun `jam buka belum pernah diketahui atau dimatikan, tidak ada pemberitahuan`() = phoneTest { phone ->
+        phone.loseConnection()
+        phone.restart()
+        assertFalse(phone.state.isOutsideHours)
+        phone.knowsHours(opensAtFour.copy(enabled = false))
+        phone.restart()
+        assertFalse(phone.state.isOutsideHours)
+    }
+
+    @Test fun `izin pemilik yang masih berlaku berarti tidak di luar jam`() = phoneTest { phone ->
+        phone.knowsHours(opensAtFour.copy(activePermit = ShiftPermitDto("izin-1", "ONE_HOUR", "2027-01-15T07:30:00Z", "2027-01-15T08:20:00Z", "Budi")))
+        assertFalse(phone.shopHours.isOutsideHours())
+        phone.pass(minutes = 20)
+        assertTrue("izinnya habis", phone.shopHours.isOutsideHours())
+    }
+
+    // endregion
+    // region Lewat jam tutup
+
+    @Test fun `shift lewat jam tutup tetap bisa berjualan, dan pengingatnya hilang saat toko buka lagi`() = phoneTest { phone ->
+        phone.server.hours = openNow
+        phone.openShift("300000")
+        val opened = phone.running!!.openedAt.toInstantOrNull()!!
+        phone.pass(minutes = 6 * 60 - 1)
+        assertFalse("20.59", phone.shopHours.isPastClosing(opened))
+        phone.pass(minutes = 1)
+        assertTrue("21.00", phone.shopHours.isPastClosing(opened))
+        phone.sellCash()
+        phone.syncAll()
+        assertEquals(1, phone.kasir.localSales() + phone.onlineSales)
+        assertTrue(phone.isShiftOpen)
+    }
+
+    @Test fun `jam buka mati, tidak pernah lewat jam tutup`() = phoneTest { phone ->
+        phone.openShift("300000")
+        val opened = phone.running!!.openedAt.toInstantOrNull()!!
+        phone.pass(minutes = 12 * 60)
+        assertFalse(phone.shopHours.isPastClosing(opened))
     }
 
     // endregion

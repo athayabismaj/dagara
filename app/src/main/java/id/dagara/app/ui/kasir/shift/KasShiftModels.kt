@@ -119,6 +119,9 @@ internal data class KasShiftUiState(
     val areAmountsHidden: Boolean = false,
     val openingCash: String = "",
     val shopClosed: ShopClosed? = null,
+    /** Di luar jam buka menurut data terakhir di HP ini. */
+    val isOutsideHours: Boolean = false,
+    val isPastClosing: Boolean = false,
     /** Kiriman kas yang jawabannya hilang. */
     val uncertain: UncertainCashEntry? = null,
     val uncertainSaleCount: Int = 0,
