@@ -192,7 +192,7 @@ internal fun BusinessHoursRoute(host: SettingsPageHost) {
 private const val PERMIT_CLOCK_REFRESH_MILLIS = 15_000L
 
 /** Akun pemilik bisa tidak terikat ke satu toko; tokonya lalu dibaca dari pengaturan di server. */
-private suspend fun AppContainer.ownerOutletId(): String? {
+internal suspend fun AppContainer.ownerOutletId(): String? {
     currentOutletId()?.let { return it }
     storeSettingsRepository.getStoreSettings()
     return currentOutletId()

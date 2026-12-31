@@ -18,14 +18,12 @@ class OwnerSettingsMenuTest {
 
         assertEquals(
             linkedMapOf(
-                "Toko" to listOf(
-                    "Identitas toko", "Pajak", "Cara bayar", "Tampilan struk", "Faktur & surat jalan", "Diskon kasir",
-                    "Pembulatan tunai", "Jam buka toko",
-                ),
-                "Karyawan & perangkat" to listOf("Pengguna & akses", "HP kasir", "Printer & pemindai", "Riwayat aktivitas"),
-                "Data" to listOf("Pengiriman data", "Impor & ekspor data"),
-                "Akun" to listOf("Profil", "Kunci aplikasi"),
-                "Bantuan" to listOf("Bantuan"),
+                "Toko" to listOf("Identitas toko", "Jam buka toko"),
+                "Penjualan" to listOf("Cara bayar", "Diskon kasir", "Pembulatan tunai", "Pajak"),
+                "Struk & printer" to listOf("Tampilan struk", "Faktur & surat jalan", "Printer & pemindai"),
+                "Karyawan" to listOf("Pengguna & akses", "HP kasir", "Riwayat aktivitas"),
+                "Akun & keamanan" to listOf("Profil", "Kunci aplikasi"),
+                "Data & bantuan" to listOf("Pengiriman data", "Impor & ekspor data", "Bantuan"),
             ).toList(),
             menu.toList(),
         )
@@ -60,5 +58,43 @@ class OwnerSettingsMenuTest {
         val text = sections(ServerCapability.OWNER_DEFAULT_SET).flatMap { it.items }.joinToString { "${it.title} ${it.subtitle}" }
 
         listOf("TTL", "Entitas", "Spooler", "Device", "Server Dev", "Pelanggan &", "Sesi login", "Keluar semua").forEach { assertFalse(it, text.contains(it)) }
+    }
+
+    @Test
+    fun everyRowShowsItsCurrentValue() {
+        val rows = buildOwnerSettingsSections(sampleOwnerSettingsUiState().copy(unsentCount = 3)).flatMap { it.items }
+            .associate { it.title to it.value?.text }
+
+        assertEquals("Toko Bahan Maju", rows["Identitas toko"])
+        assertEquals("08.00–21.00", rows["Jam buka toko"])
+        assertEquals("QRIS, 2 rekening", rows["Cara bayar"])
+        assertEquals("Maks. 10%", rows["Diskon kasir"])
+        assertEquals("Ke Rp 500", rows["Pembulatan tunai"])
+        assertEquals("PPN 11%", rows["Pajak"])
+        assertEquals("Dengan logo", rows["Tampilan struk"])
+        assertEquals("Sudah diatur", rows["Faktur & surat jalan"])
+        assertEquals("Belum diatur", rows["Printer & pemindai"])
+        assertEquals("4 orang", rows["Pengguna & akses"])
+        assertEquals("2 HP", rows["HP kasir"])
+        assertEquals("Hendra Wijaya", rows["Profil"])
+        assertEquals("5 menit, sidik jari", rows["Kunci aplikasi"])
+        assertEquals("3 belum terkirim", rows["Pengiriman data"])
+        assertEquals(setOf("Riwayat aktivitas", "Impor & ekspor data"), rows.filterValues { it == null }.keys)
+    }
+
+    @Test
+    fun reviewsComeFirstAndTheUnsentCountStaysVisible() {
+        val state = sampleOwnerSettingsUiState().let { it.copy(unsentCount = 3, values = it.values.copy(reviewCount = 2)) }
+        val row = buildOwnerSettingsSections(state).flatMap { it.items }.single { it.id == OwnerSettingsItemId.SYNC }
+
+        assertEquals("2 perlu ditinjau", row.value?.text)
+        assertEquals("3 data HP ini belum terkirim", row.subtitle)
+    }
+
+    @Test
+    fun unknownValuesShowOnlyTheExplanation() {
+        val rows = buildOwnerSettingsSections(OwnerSettingsUiState()).flatMap { it.items }.filter { it.value != null }.map { it.title }
+
+        assertEquals(listOf("Profil", "Pengiriman data", "Bantuan"), rows)
     }
 }
