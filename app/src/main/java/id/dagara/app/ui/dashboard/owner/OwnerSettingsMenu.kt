@@ -28,6 +28,7 @@ import id.dagara.app.ui.settings.taxValue
 
 /** Baris Pengaturan pemilik, urut seperti di layar. [destination] `null` = tidak membuka halaman. */
 internal enum class OwnerSettingsItemId(val destination: AdminDestination?) {
+    STORE_IDENTITY(AdminDestination.StoreSettings),
     BUSINESS_HOURS(AdminDestination.BusinessHours),
     PAYMENT(AdminDestination.PaymentSettings),
     CASHIER_DISCOUNT(AdminDestination.CashierDiscount),
@@ -36,11 +37,10 @@ internal enum class OwnerSettingsItemId(val destination: AdminDestination?) {
     RECEIPT_APPEARANCE(AdminDestination.ReceiptSettings),
     DOCUMENTS(AdminDestination.DocumentSettings),
     DEVICES_PRINTER(AdminDestination.DeviceSettings),
-    CASHIER_DEVICES(AdminDestination.CashierDevices),
-    PROFILE(AdminDestination.Profile),
-    STORE_IDENTITY(AdminDestination.StoreSettings),
     EMPLOYEES(AdminDestination.UserManagement),
+    CASHIER_DEVICES(AdminDestination.CashierDevices),
     ACTIVITY_HISTORY(AdminDestination.OperationalAudit),
+    PROFILE(AdminDestination.Profile),
     APP_LOCK(AdminDestination.AppLock),
     SYNC(AdminDestination.SyncCenter),
     DATA_TRANSFER(AdminDestination.DataTransfer),
@@ -78,11 +78,18 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
     val isOwner = state.role.trim().equals("OWNER", ignoreCase = true)
     return listOf(
         section(
-            "Operasional",
+            "Toko",
+            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
+                OwnerSettingsItemId.STORE_IDENTITY, "Identitas toko", "Nama, alamat, dan nomor telepon", OwnerIcons.Storefront,
+                store?.let { SettingsRowValue(it.name) },
+            ),
             AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
                 OwnerSettingsItemId.BUSINESS_HOURS, "Jam buka toko", "Kapan kasir bisa buka shift", Icons.Outlined.Schedule,
                 values.hours?.let(::businessHoursValue),
             ),
+        ),
+        section(
+            "Pembayaran",
             AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
                 OwnerSettingsItemId.PAYMENT, "Cara bayar", "QRIS dan rekening transfer", Icons.Outlined.AccountBalance,
                 store?.let { values.activeAccountCount?.let { count -> paymentValue(store.hasQris, count) } },
@@ -98,6 +105,9 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
             AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
                 OwnerSettingsItemId.TAX, "Pajak", "Tarif dan cara hitung", Icons.Outlined.Percent, store?.let(::taxValue),
             ),
+        ),
+        section(
+            "Struk & printer",
             AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
                 OwnerSettingsItemId.RECEIPT_APPEARANCE, "Tampilan struk", "Logo, judul, dan catatan kaki", OwnerIcons.Receipt,
                 store?.let { SettingsRowValue(if (it.hasReceiptLogo) "Dengan logo" else "Tanpa logo") },
@@ -110,9 +120,19 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
                 OwnerSettingsItemId.DEVICES_PRINTER, "Printer & pemindai", "Printer struk dan bunyi pemindai", OwnerIcons.Printer,
                 values.device?.let { printerValue(it, state.isPrinterFailing) },
             ),
+        ),
+        section(
+            "Karyawan",
+            AppCapability.USER_MANAGEMENT to OwnerSettingsRowModel(
+                OwnerSettingsItemId.EMPLOYEES, "Daftar karyawan", "Kasir, peran, dan PIN", OwnerIcons.Customers,
+                values.userCount?.let { SettingsRowValue("$it orang") },
+            ),
             AppCapability.MANAGE_CASHIER_DEVICES to OwnerSettingsRowModel(
                 OwnerSettingsItemId.CASHIER_DEVICES, "HP kasir", "HP yang boleh dipakai berjualan", Icons.Outlined.PhoneAndroid,
                 values.cashierPhoneCount?.let { SettingsRowValue(if (it > 0) "$it HP" else "Belum ada") },
+            ),
+            AppCapability.AUDIT to OwnerSettingsRowModel(
+                OwnerSettingsItemId.ACTIVITY_HISTORY, "Riwayat aktivitas", "Catatan perubahan data", OwnerIcons.ActivityClock,
             ),
         ),
         section(
@@ -120,17 +140,6 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
             AppCapability.BACKOFFICE to OwnerSettingsRowModel(
                 OwnerSettingsItemId.PROFILE, "Profil", "Nama, kata sandi, dan PIN", OwnerIcons.UserSingle,
                 SettingsRowValue(state.userName),
-            ),
-            AppCapability.STORE_SETTINGS to OwnerSettingsRowModel(
-                OwnerSettingsItemId.STORE_IDENTITY, "Identitas toko", "Nama, alamat, dan nomor telepon", OwnerIcons.Storefront,
-                store?.let { SettingsRowValue(it.name) },
-            ),
-            AppCapability.USER_MANAGEMENT to OwnerSettingsRowModel(
-                OwnerSettingsItemId.EMPLOYEES, "Karyawan", "Kasir, peran, dan PIN", OwnerIcons.Customers,
-                values.userCount?.let { SettingsRowValue("$it orang") },
-            ),
-            AppCapability.AUDIT to OwnerSettingsRowModel(
-                OwnerSettingsItemId.ACTIVITY_HISTORY, "Riwayat aktivitas", "Catatan perubahan data", OwnerIcons.ActivityClock,
             ),
             AppCapability.DEVICE_SETTINGS to OwnerSettingsRowModel(
                 OwnerSettingsItemId.APP_LOCK, "Kunci aplikasi", "Kunci otomatis dan sidik jari", Icons.Outlined.Lock,
@@ -141,7 +150,7 @@ internal fun buildOwnerSettingsSections(state: OwnerSettingsUiState): List<Owner
             "Aplikasi",
             AppCapability.SYNC to OwnerSettingsRowModel(
                 OwnerSettingsItemId.SYNC, "Sinkronisasi", state.syncSubtitle, OwnerIcons.SyncArrows,
-                dataDeliveryValue(state.unsentCount, values.reviewCount),
+                dataDeliveryValue(state.unsentCount, values.reviewCount, state.failedCount),
             ),
             AppCapability.DATA_TRANSFER to OwnerSettingsRowModel(
                 OwnerSettingsItemId.DATA_TRANSFER, "Impor & ekspor data", "Dari dan ke Excel", OwnerIcons.Download,

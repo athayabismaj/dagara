@@ -4,6 +4,7 @@ import id.dagara.app.navigation.AppRoute
 import id.dagara.app.navigation.AppRouteAccessPolicy
 import id.dagara.app.navigation.ServerCapability
 import id.dagara.app.navigation.adminRouteOrNull
+import id.dagara.app.ui.settings.SettingsRowValue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,11 +20,11 @@ class OwnerSettingsMenuTest {
 
         assertEquals(
             linkedMapOf(
-                "Operasional" to listOf(
-                    "Jam buka toko", "Cara bayar", "Diskon kasir", "Pembulatan tunai", "Pajak", "Tampilan struk", "Faktur & surat jalan",
-                    "Printer & pemindai", "HP kasir",
-                ),
-                "Akun" to listOf("Profil", "Identitas toko", "Karyawan", "Riwayat aktivitas", "Kunci aplikasi"),
+                "Toko" to listOf("Identitas toko", "Jam buka toko"),
+                "Pembayaran" to listOf("Cara bayar", "Diskon kasir", "Pembulatan tunai", "Pajak"),
+                "Struk & printer" to listOf("Tampilan struk", "Faktur & surat jalan", "Printer & pemindai"),
+                "Karyawan" to listOf("Daftar karyawan", "HP kasir", "Riwayat aktivitas"),
+                "Akun" to listOf("Profil", "Kunci aplikasi"),
                 "Aplikasi" to listOf("Sinkronisasi", "Impor & ekspor data", "Bantuan & info", "Keluar"),
             ).toList(),
             menu.toList(),
@@ -48,7 +49,7 @@ class OwnerSettingsMenuTest {
                 "HP kasir" to AppRoute.AdminCashierDevices,
                 "Profil" to AppRoute.AdminProfile,
                 "Identitas toko" to AppRoute.AdminStoreSettings,
-                "Karyawan" to AppRoute.UserManagement,
+                "Daftar karyawan" to AppRoute.UserManagement,
                 "Riwayat aktivitas" to AppRoute.OperationalAudit,
                 "Kunci aplikasi" to AppRoute.AppLock,
                 "Sinkronisasi" to AppRoute.SyncCenter,
@@ -80,7 +81,7 @@ class OwnerSettingsMenuTest {
     fun cashierPermissionsNeverShowStoreOrEmployeeSettings() {
         val rows = sections(ServerCapability.KASIR_DEFAULT_SET).flatMap { it.items }.map { it.title }
 
-        listOf("Identitas toko", "Jam buka toko", "Pajak", "Karyawan", "HP kasir").forEach { assertFalse(it, it in rows) }
+        listOf("Identitas toko", "Jam buka toko", "Pajak", "Daftar karyawan", "HP kasir").forEach { assertFalse(it, it in rows) }
         assertTrue(sections(emptySet()).isEmpty())
     }
 
@@ -105,12 +106,22 @@ class OwnerSettingsMenuTest {
         assertEquals("Dengan logo", rows["Tampilan struk"])
         assertEquals("Sudah diatur", rows["Faktur & surat jalan"])
         assertEquals("Belum diatur", rows["Printer & pemindai"])
-        assertEquals("4 orang", rows["Karyawan"])
+        assertEquals("4 orang", rows["Daftar karyawan"])
         assertEquals("2 HP", rows["HP kasir"])
         assertEquals("Hendra Wijaya", rows["Profil"])
         assertEquals("5 menit, sidik jari", rows["Kunci aplikasi"])
         assertEquals("3 belum terkirim", rows["Sinkronisasi"])
         assertEquals(setOf("Riwayat aktivitas", "Impor & ekspor data", "Keluar"), rows.filterValues { it == null }.keys)
+    }
+
+    @Test
+    fun onlyThingsThatNeedSettingUpOrADecisionAreMarked() {
+        fun warnings(state: OwnerSettingsUiState) = buildOwnerSettingsSections(state).flatMap { it.items }
+            .filter { it.value?.tone == SettingsRowValue.Tone.WARNING }.map { it.title }
+        val sample = sampleOwnerSettingsUiState()
+
+        assertEquals(listOf("Printer & pemindai"), warnings(sample.copy(unsentCount = 3)))
+        assertEquals(listOf("Printer & pemindai", "Sinkronisasi"), warnings(sample.copy(unsentCount = 3, failedCount = 1)))
     }
 
     @Test

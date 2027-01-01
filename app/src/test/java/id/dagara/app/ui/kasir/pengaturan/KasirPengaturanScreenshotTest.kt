@@ -17,6 +17,9 @@ import id.dagara.app.ui.kasir.shell.KasirSyncNotice
 import id.dagara.app.ui.kasir.shell.KasirSyncStatus
 import id.dagara.app.ui.settings.ProfileScreen
 import id.dagara.app.ui.settings.ProfileScreenUiModel
+import id.dagara.app.ui.settings.assertCompactRows
+import id.dagara.app.ui.settings.assertGroupTitlesAreHeadings
+import id.dagara.app.ui.settings.assertNotCut
 import id.dagara.app.ui.settings.pages.SettingsPageFrame
 import id.dagara.app.ui.sync.SyncPageContent
 import id.dagara.app.ui.sync.previewSyncState
@@ -50,6 +53,19 @@ internal class KasirPengaturanScreenshotTest(private val ukuran: String, private
         (KasirPengaturanItem.entries - KasirPengaturanItem.KELUAR).forEach { rule.onNodeWithTag("kasir-pengaturan-${it.name}").performScrollTo().performClick() }
         assertEquals(KasirPengaturanItem.entries.mapNotNull { it.route }, dibuka)
         rule.onNodeWithTag("kasir-pengaturan-KELUAR").performScrollTo().assertIsDisplayed()
+        rule.assertGroupTitlesAreHeadings("Operasional", "Akun", "Aplikasi")
+        rule.assertCompactRows(*KasirPengaturanItem.entries.map { "kasir-pengaturan-${it.name}" }.toTypedArray())
+    }
+
+    @Test
+    fun `huruf besar tidak memotong nama menu`() {
+        rule.potretKasir(
+            "pengaturan_huruf_besar", ukuran, layar, gelap,
+            KasirSidebarSignals(outletName = "Pusat", device = DevicePreferences(), unsentCount = 3, sync = KasirSyncNotice("Belum terkirim (3)", KasirSyncStatus.BELUM_TERKIRIM)),
+            skalaHuruf = 1.5f,
+        ) { KasirPengaturanRoute(kasir, onBack = {}, onOpen = {}, onLogout = {}) }
+
+        KasirPengaturanItem.entries.forEach { rule.assertNotCut(it.title) }
     }
 
     @Test

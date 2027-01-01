@@ -16,8 +16,12 @@ import id.dagara.app.ui.theme.DagaraTheme
 import id.dagara.app.ui.theme.DarkDagaraColors
 import id.dagara.app.ui.theme.LightDagaraColors
 import id.dagara.app.ui.theme.LocalDagaraColors
+import id.dagara.app.ui.settings.assertCompactRows
+import id.dagara.app.ui.settings.assertGroupTitlesAreHeadings
+import id.dagara.app.ui.settings.assertNotCut
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,13 +67,43 @@ internal class OwnerSettingsMenuScreenshotTest(private val size: String, private
         assertEquals(rows - OwnerSettingsItemId.LOGOUT, opened)
         rule.onNodeWithTag("owner-settings-item-LOGOUT").performScrollTo().assertIsDisplayed()
         assertEquals(OwnerSettingsItemId.entries.toSet(), rows.toSet())
+        rule.assertGroupTitlesAreHeadings("Toko", "Pembayaran", "Struk & printer", "Karyawan", "Akun", "Aplikasi")
+    }
+
+    @Test
+    fun `baris ringkas, penjelasan satu baris, dan dua kolom hanya bila cukup lebar`() {
+        val sample = sampleOwnerSettingsUiState()
+        val state = sample.copy(unsentCount = 3, values = sample.values.copy(reviewCount = 2))
+        show("menu_ringkas", state)
+
+        val rows = buildOwnerSettingsSections(state).flatMap { it.items }
+        rule.assertCompactRows(*rows.map { "owner-settings-item-${it.id.name}" }.toTypedArray())
+        rows.forEach { row -> row.subtitle?.let { rule.assertNotCut(it, maxLines = 1) } }
+
+        fun titleBounds(title: String) = rule.onNodeWithTag("settings-group-title-$title").fetchSemanticsNode().boundsInRoot
+        val toko = titleBounds("Toko")
+        val karyawan = titleBounds("Karyawan")
+        if (size == "tablet_datar") {
+            assertEquals(toko.top, karyawan.top)
+            assertTrue(karyawan.left > toko.right)
+        } else {
+            assertEquals(toko.left, karyawan.left)
+            assertTrue(karyawan.top > titleBounds("Struk & printer").bottom)
+        }
     }
 
     @Test
     fun `nama panjang dan huruf besar tetap terbaca`() {
         val sample = sampleOwnerSettingsUiState()
         val store = sample.values.store?.copy(name = "Toko Bangunan Sumber Rejeki Makmur Abadi Jaya Sentosa")
-        show("menu_huruf_besar", sample.copy(values = sample.values.copy(store = store)), fontScale = 1.5f)
+        val state = sample.copy(unsentCount = 3, values = sample.values.copy(store = store, reviewCount = 2))
+        show("menu_huruf_besar", state, fontScale = 1.5f)
+
+        buildOwnerSettingsSections(state).flatMap { it.items }.forEach { row ->
+            // "Keluar" juga tertulis di sidebar tablet.
+            if (row.id != OwnerSettingsItemId.LOGOUT) rule.assertNotCut(row.title)
+            row.subtitle?.let { rule.assertNotCut(it) }
+        }
     }
 
     companion object {
@@ -78,6 +112,7 @@ internal class OwnerSettingsMenuScreenshotTest(private val size: String, private
         fun ukuran(): List<Array<Any>> = listOf(false, true).flatMap { isDark ->
             listOf(
                 arrayOf<Any>("hp", "w390dp-h1800dp-port-mdpi", isDark),
+                arrayOf<Any>("hp_sempit", "w360dp-h1800dp-port-mdpi", isDark),
                 arrayOf<Any>("tablet_tegak", "w820dp-h1800dp-port-mdpi", isDark),
                 arrayOf<Any>("tablet_datar", "w1180dp-h820dp-land-mdpi", isDark),
             )

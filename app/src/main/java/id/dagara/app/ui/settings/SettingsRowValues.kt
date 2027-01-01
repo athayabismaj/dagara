@@ -10,7 +10,7 @@ import java.math.BigDecimal
 /** Nilai atau status sekarang di kanan baris Pengaturan. Yang belum diketahui tidak punya nilai, bukan ditebak. */
 @Immutable
 internal data class SettingsRowValue(val text: String, val tone: Tone = Tone.PLAIN) {
-    enum class Tone { PLAIN, OK, WARNING }
+    enum class Tone { PLAIN, OK, WARNING, DANGER }
 }
 
 /** Pengaturan toko yang tampil di menu, dari salinan terakhir di HP ini. */
@@ -82,10 +82,14 @@ internal fun screenLockValue(device: DevicePreferences, isOwner: Boolean): Setti
     },
 )
 
-/** Yang perlu ditinjau didahulukan karena menunggu keputusan pemilik. */
-internal fun dataDeliveryValue(unsentCount: Int, reviewCount: Int?): SettingsRowValue = when {
+/**
+ * Yang perlu ditinjau didahulukan karena menunggu keputusan pemilik. Belum terkirim biasa tidak ditandai karena
+ * terkirim sendiri; kuning hanya bila ada yang gagal.
+ */
+internal fun dataDeliveryValue(unsentCount: Int, reviewCount: Int?, failedCount: Int = 0): SettingsRowValue = when {
     reviewCount != null && reviewCount > 0 -> SettingsRowValue("$reviewCount perlu ditinjau", SettingsRowValue.Tone.WARNING)
-    unsentCount > 0 -> SettingsRowValue("$unsentCount belum terkirim", SettingsRowValue.Tone.WARNING)
+    failedCount > 0 -> SettingsRowValue("$unsentCount belum terkirim", SettingsRowValue.Tone.WARNING)
+    unsentCount > 0 -> SettingsRowValue("$unsentCount belum terkirim")
     else -> SettingsRowValue("Terkirim", SettingsRowValue.Tone.OK)
 }
 

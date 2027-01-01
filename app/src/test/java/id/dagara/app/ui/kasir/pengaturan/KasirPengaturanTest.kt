@@ -11,6 +11,7 @@ import id.dagara.app.navigation.adminRouteOrNull
 import id.dagara.app.ui.dashboard.owner.OwnerSettingsItemId
 import id.dagara.app.ui.kasir.shell.KasirRowStatus
 import id.dagara.app.ui.kasir.shell.KasirSidebarSignals
+import id.dagara.app.ui.kasir.shell.KasirSyncNotice
 import id.dagara.app.ui.kasir.shell.KasirSyncStatus
 import id.dagara.app.ui.kasir.shell.kasirSyncNotice
 import org.junit.Assert.assertEquals
@@ -97,6 +98,16 @@ class KasirPengaturanTest {
             nilai(KasirPengaturanItem.PRINTER, siap.copy(isPrinterFailing = true)),
         )
         assertNull("Belum terbaca, jadi tidak ditebak", nilai(KasirPengaturanItem.PRINTER, KasirSidebarSignals()))
+    }
+
+    @Test
+    fun `belum terkirim dan offline tidak ditandai kuning, gagal tetap merah`() {
+        fun nada(sync: KasirSyncStatus) = KasirPengaturanItem.SINKRONISASI
+            .status(KasirSidebarSignals(sync = KasirSyncNotice("", sync), unsentCount = 3), userName = "Rina")?.tone
+
+        assertEquals(KasirRowStatus.Tone.PLAIN, nada(KasirSyncStatus.BELUM_TERKIRIM))
+        assertEquals(KasirRowStatus.Tone.PLAIN, nada(KasirSyncStatus.OFFLINE))
+        assertEquals(KasirRowStatus.Tone.DANGER, nada(KasirSyncStatus.GAGAL))
     }
 
     private fun status(offline: OfflineStatus, snapshot: SyncMonitoringSnapshot) = kasirSyncNotice(offline, snapshot).status

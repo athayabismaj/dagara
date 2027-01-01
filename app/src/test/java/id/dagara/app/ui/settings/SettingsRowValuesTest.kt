@@ -79,8 +79,10 @@ class SettingsRowValuesTest {
     @Test
     fun `yang perlu ditinjau didahulukan dari yang belum terkirim`() {
         assertEquals(SettingsRowValue("2 perlu ditinjau", warning), dataDeliveryValue(unsentCount = 3, reviewCount = 2))
-        assertEquals(SettingsRowValue("3 belum terkirim", warning), dataDeliveryValue(unsentCount = 3, reviewCount = 0))
-        assertEquals(SettingsRowValue("3 belum terkirim", warning), dataDeliveryValue(unsentCount = 3, reviewCount = null))
+        // Terkirim sendiri, jadi tidak ditandai kecuali ada yang gagal.
+        assertEquals(SettingsRowValue("3 belum terkirim"), dataDeliveryValue(unsentCount = 3, reviewCount = 0))
+        assertEquals(SettingsRowValue("3 belum terkirim"), dataDeliveryValue(unsentCount = 3, reviewCount = null))
+        assertEquals(SettingsRowValue("3 belum terkirim", warning), dataDeliveryValue(unsentCount = 3, reviewCount = null, failedCount = 1))
         assertEquals(SettingsRowValue("Terkirim", SettingsRowValue.Tone.OK), dataDeliveryValue(unsentCount = 0, reviewCount = null))
     }
 }

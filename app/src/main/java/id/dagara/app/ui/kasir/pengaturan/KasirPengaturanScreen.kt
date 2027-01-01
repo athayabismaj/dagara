@@ -1,7 +1,6 @@
 package id.dagara.app.ui.kasir.pengaturan
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,13 +29,14 @@ import id.dagara.app.navigation.AppRouteAccessPolicy
 import id.dagara.app.ui.auth.LogoutConfirmation
 import id.dagara.app.ui.dashboard.owner.OwnerBerandaDimens
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
-import id.dagara.app.ui.kasir.shell.KasirMenuEntry
-import id.dagara.app.ui.kasir.shell.KasirMenuSection
 import id.dagara.app.ui.kasir.shell.KasirPageHeader
 import id.dagara.app.ui.kasir.shell.KasirRowStatus
 import id.dagara.app.ui.kasir.shell.KasirSidebarSignals
 import id.dagara.app.ui.kasir.shell.KasirSyncStatus
 import id.dagara.app.ui.kasir.shell.LocalKasirSidebarSignals
+import id.dagara.app.ui.settings.SettingsMenu
+import id.dagara.app.ui.settings.SettingsMenuGroup
+import id.dagara.app.ui.settings.SettingsMenuRow
 import id.dagara.app.ui.settings.SettingsRowValue
 import id.dagara.app.ui.settings.printerValue
 import id.dagara.app.ui.settings.screenLockValue
@@ -100,10 +100,10 @@ internal fun KasirPengaturanItem.status(signals: KasirSidebarSignals, userName: 
         KasirSyncStatus.TERKIRIM -> KasirRowStatus("Terkirim", KasirRowStatus.Tone.OK)
         KasirSyncStatus.BELUM_TERKIRIM -> KasirRowStatus(
             label = if (signals.unsentCount > 0) "${signals.unsentCount} belum terkirim" else "Belum terkirim",
-            tone = KasirRowStatus.Tone.WARNING,
+            tone = KasirRowStatus.Tone.PLAIN,
         )
         KasirSyncStatus.MENGIRIM -> KasirRowStatus("Mengirim", KasirRowStatus.Tone.MUTED)
-        KasirSyncStatus.OFFLINE -> KasirRowStatus("Offline", KasirRowStatus.Tone.WARNING)
+        KasirSyncStatus.OFFLINE -> KasirRowStatus("Offline", KasirRowStatus.Tone.PLAIN)
         KasirSyncStatus.GAGAL -> KasirRowStatus("Gagal", KasirRowStatus.Tone.DANGER)
     }
     KasirPengaturanItem.PELANGGAN, KasirPengaturanItem.PENAWARAN, KasirPengaturanItem.KELUAR -> null
@@ -115,6 +115,17 @@ private fun SettingsRowValue.toRowStatus() = KasirRowStatus(
         SettingsRowValue.Tone.PLAIN -> KasirRowStatus.Tone.PLAIN
         SettingsRowValue.Tone.OK -> KasirRowStatus.Tone.OK
         SettingsRowValue.Tone.WARNING -> KasirRowStatus.Tone.WARNING
+        SettingsRowValue.Tone.DANGER -> KasirRowStatus.Tone.DANGER
+    },
+)
+
+private fun KasirRowStatus.toRowValue() = SettingsRowValue(
+    text = label,
+    tone = when (tone) {
+        KasirRowStatus.Tone.OK -> SettingsRowValue.Tone.OK
+        KasirRowStatus.Tone.WARNING -> SettingsRowValue.Tone.WARNING
+        KasirRowStatus.Tone.DANGER -> SettingsRowValue.Tone.DANGER
+        KasirRowStatus.Tone.PLAIN, KasirRowStatus.Tone.MUTED -> SettingsRowValue.Tone.PLAIN
     },
 )
 
@@ -170,26 +181,27 @@ internal fun KasirPengaturanScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = gutter, vertical = if (isTablet) 24.dp else 16.dp)
                     .testTag("kasir-pengaturan"),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                items.groupBy { it.kelompok }.forEach { (kelompok, isi) ->
-                    KasirMenuSection(
-                        title = kelompok.title,
-                        entries = isi.map { item ->
-                            val isLogout = item == KasirPengaturanItem.KELUAR
-                            KasirMenuEntry(
-                                title = item.title,
-                                subtitle = item.subtitle(signals),
-                                icon = item.icon,
-                                testTag = "kasir-pengaturan-${item.name}",
-                                status = item.status(signals, userName),
-                                isDanger = isLogout,
-                                onClick = { if (isLogout) showLogout = true else onOpen(item) },
-                            )
-                        },
-                        colors = colors,
-                    )
-                }
+                SettingsMenu(
+                    groups = items.groupBy { it.kelompok }.map { (kelompok, isi) ->
+                        SettingsMenuGroup(
+                            title = kelompok.title,
+                            rows = isi.map { item ->
+                                val isLogout = item == KasirPengaturanItem.KELUAR
+                                SettingsMenuRow(
+                                    title = item.title,
+                                    subtitle = item.subtitle(signals),
+                                    icon = item.icon,
+                                    testTag = "kasir-pengaturan-${item.name}",
+                                    value = item.status(signals, userName)?.toRowValue(),
+                                    isDanger = isLogout,
+                                    onClick = { if (isLogout) showLogout = true else onOpen(item) },
+                                )
+                            },
+                        )
+                    },
+                    colors = colors,
+                )
             }
         }
     }

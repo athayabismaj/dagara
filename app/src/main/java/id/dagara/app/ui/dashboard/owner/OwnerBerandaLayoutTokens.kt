@@ -28,7 +28,6 @@ object OwnerBerandaDimens {
 
     val bilahBawahTinggi = 64.dp
     val fabUkuran = 56.dp
-    val pengaturanMaxLebar = 720.dp
 }
 
 internal fun berandaTextStyle(
