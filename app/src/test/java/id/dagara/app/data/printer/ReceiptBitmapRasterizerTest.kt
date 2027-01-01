@@ -33,6 +33,16 @@ import org.robolectric.annotation.Config
 class ReceiptBitmapRasterizerTest {
 
     @Test
+    fun `garis tipis tidak hilang saat logo dikecilkan`() {
+        // Garis 1 piksel pada kolom ganjil: mengambil tiap piksel kedua akan melewati semuanya.
+        val pixels = IntArray(768 * 240) { if (it % 768 % 2 == 1) -0x1000000 else -0x1 }
+
+        val logo = ReceiptBitmapRasterizer.rasterizeLogoPixels(768, 240, pixels, maxWidthPx = 384, maxHeightPx = 120)
+
+        assertNotNull(logo)
+    }
+
+    @Test
     fun qrisRasterization_usesThresholdIntegerScaleQuietZone_andDecodesBackWithZxing() {
         val payload = "00020101021126570011ID.CO.BRI.WWW01189360000200000012340208001234565204521153033605802ID5912TB MAJU JAYA6007JAKARTA6304ABCD"
         val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 64, 64)

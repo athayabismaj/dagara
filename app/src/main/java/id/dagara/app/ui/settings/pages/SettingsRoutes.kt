@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.di.currentOutletId
-import id.dagara.app.data.media.ReceiptMediaKind
+import id.dagara.app.data.media.ReceiptLogoPreparer
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
@@ -27,7 +27,6 @@ import id.dagara.app.ui.settings.DocumentSettingsViewModel
 import id.dagara.app.ui.settings.ReceiptMediaViewModel
 import id.dagara.app.ui.settings.ScreenLockViewModel
 import id.dagara.app.ui.settings.StoreIdentityViewModel
-import id.dagara.app.ui.settings.readReceiptMediaUploadBytes
 import id.dagara.app.ui.settings.SettingsPinLockDeps
 import id.dagara.app.ui.settings.StoreSettingsPage
 import id.dagara.app.ui.settings.StoreSettingsViewModel
@@ -136,7 +135,7 @@ internal fun StoreIdentityRoute(host: SettingsPageHost) {
             onSave = viewModel::save,
             onClose = viewModel::close,
             onUploadLogo = { uri ->
-                viewModel.uploadLogo { withContext(Dispatchers.IO) { readReceiptMediaUploadBytes(context, uri, ReceiptMediaKind.LOGO) } }
+                viewModel.uploadLogo { withContext(Dispatchers.IO) { ReceiptLogoPreparer(context.contentResolver).prepare(uri) } }
             },
             onDeleteLogo = viewModel::deleteLogo,
         )

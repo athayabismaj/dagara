@@ -215,6 +215,32 @@ class OwnerOnboardingViewModel(
         }
     }
 
+    /**
+     * Kembali dari halaman Pengaturan. Isian yang belum diketik ulang mengikuti nilai terbaru, supaya
+     * "Simpan & Lanjut" tidak menimpa perubahan yang baru saja dibuat di sana.
+     */
+    fun refreshOnReturn() {
+        refreshStatus()
+        viewModelScope.launch {
+            val latest = (storeSettingsRepository.getStoreSettings() as? RepositoryResult.Success)?.data ?: return@launch
+            _uiState.update { state ->
+                val old = state.baselineStoreSettings
+                fun follow(input: String, before: String?, now: String?) =
+                    if (input == before.orEmpty()) now.orEmpty() else input
+                state.copy(
+                    baselineStoreSettings = latest,
+                    tenantNameInput = follow(state.tenantNameInput, old?.tenantName, latest.tenantName),
+                    baselineTenantName = latest.tenantName,
+                    storeNameInput = follow(state.storeNameInput, old?.storeName, latest.storeName),
+                    addressInput = follow(state.addressInput, old?.address, latest.address),
+                    phoneInput = follow(state.phoneInput, old?.phone, latest.phone),
+                    receiptHeaderInput = follow(state.receiptHeaderInput, old?.receiptHeader, latest.receiptHeader),
+                    receiptFooterInput = follow(state.receiptFooterInput, old?.receiptFooter, latest.receiptFooter),
+                )
+            }
+        }
+    }
+
     fun selectStep(step: OnboardingWizardStep) {
         _uiState.update { it.copy(currentStep = step, error = null, message = null) }
     }

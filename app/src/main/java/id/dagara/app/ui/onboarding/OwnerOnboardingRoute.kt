@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -12,12 +12,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.di.AppContainer
+import id.dagara.app.navigation.AppRoute
 
 @Composable
 internal fun OwnerOnboardingRoute(
     appContainer: AppContainer,
     onClose: () -> Unit,
-    onOpenReceiptSettings: () -> Unit,
+    onOpenPage: (AppRoute) -> Unit,
 ) {
     val viewModel: OwnerOnboardingViewModel = viewModel(
         factory = OwnerOnboardingViewModel.factory(
@@ -33,12 +34,13 @@ internal fun OwnerOnboardingRoute(
     )
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    var resumedOnce by remember { mutableStateOf(false) }
+    // Tersimpan di back stack: kembali dari halaman Pengaturan juga dihitung sebagai "dilanjutkan lagi".
+    var resumedOnce by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 if (resumedOnce) {
-                    viewModel.refreshStatus()
+                    viewModel.refreshOnReturn()
                 } else {
                     resumedOnce = true
                 }
@@ -55,7 +57,7 @@ internal fun OwnerOnboardingRoute(
         onClose = onClose,
         onSelectStep = viewModel::selectStep,
         onSkipStep = { viewModel.skipCurrentStep(onFinished = onClose) },
-        onOpenReceiptSettings = onOpenReceiptSettings,
+        onOpenPage = onOpenPage,
         onTenantNameChanged = viewModel::onTenantNameChanged,
         onSaveTenantName = viewModel::saveTenantName,
         onTaxEnabledChanged = viewModel::onTaxEnabledChanged,

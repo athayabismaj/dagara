@@ -142,6 +142,39 @@ class OwnerOnboardingViewModelTest {
         assertEquals("KASIR", userRepo.lastCreatedCommand?.roleId)
     }
 
+    @Test
+    fun returningFromSettings_followsNewValues_keepsTypedOnes_andDoesNotOverwriteOnSave() = runTest {
+        val settingsRepo = FakeOnboardingStoreSettingsRepository()
+        val vm = buildViewModel(settingsRepo = settingsRepo)
+        advanceUntilIdle()
+        vm.selectStep(OnboardingWizardStep.OUTLET_AND_RECEIPT)
+        vm.onPhoneChanged("0899")
+
+        // Diubah lewat Identitas toko sementara Panduan memulai masih terbuka di belakangnya.
+        settingsRepo.current = settingsRepo.current.copy(
+            storeName = "TB Baru",
+            address = "Jl. Baru 1",
+            phone = "0800",
+            tenantName = "PT Baru",
+        )
+        vm.refreshOnReturn()
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(OnboardingWizardStep.OUTLET_AND_RECEIPT, state.currentStep)
+        assertEquals("TB Baru", state.storeNameInput)
+        assertEquals("Jl. Baru 1", state.addressInput)
+        assertEquals("0899", state.phoneInput)
+        assertEquals("PT Baru", state.tenantNameInput)
+        assertEquals("PT Baru", state.baselineTenantName)
+
+        vm.saveOutletAndAdvance()
+        advanceUntilIdle()
+        assertEquals("TB Baru", settingsRepo.current.storeName)
+        assertEquals("Jl. Baru 1", settingsRepo.current.address)
+        assertEquals("0899", settingsRepo.current.phone)
+    }
+
     private fun buildViewModel(
         onboardingRepo: OnboardingRepository = FakeOnboardingRepository(),
         settingsRepo: StoreSettingsRepository = FakeOnboardingStoreSettingsRepository(),
@@ -172,7 +205,7 @@ class OwnerOnboardingViewModelTest {
     }
 
     private class FakeOnboardingStoreSettingsRepository : StoreSettingsRepository {
-        private var current = StoreSettings(
+        var current = StoreSettings(
             id = "out-1",
             storeName = "TB Maju Pusat",
             tenantName = "PT Maju",

@@ -107,7 +107,7 @@ internal class StoreIdentityScreenTest(private val size: String, private val qua
             rule.onNodeWithTag("identity-row-${field.name}").performClick()
         }
         assertEquals(IdentityField.entries.toList(), opened)
-        rule.onNodeWithText("PNG atau JPEG, maksimal 512 KB.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("PNG atau JPEG").performScrollTo().assertIsDisplayed()
         capture("terisi")
     }
 

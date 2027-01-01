@@ -47,7 +47,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.dagara.app.data.media.ReceiptMediaKind
 import id.dagara.app.data.model.DocumentSettingsValidator
 import id.dagara.app.ui.components.notifications.rememberCopiedFlag
 import id.dagara.app.ui.dashboard.owner.OwnerIcons
@@ -195,7 +194,7 @@ private fun LogoCard(state: StoreIdentityUiState, colors: DagaraColorTokens, act
                 }
             }
             Text(
-                text = "PNG atau JPEG, maksimal ${ReceiptMediaKind.LOGO.maxSizeLabel}.",
+                text = "PNG atau JPEG",
                 style = profileTextStyle(13.sp, 18.sp, color = colors.teksKedua),
                 textAlign = TextAlign.Center,
             )

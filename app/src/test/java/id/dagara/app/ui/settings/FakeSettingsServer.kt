@@ -22,6 +22,7 @@ import retrofit2.Response
 /** Meniru server: `PUT /outlets/{id}` mengosongkan alamat, telepon, dan teks struk yang tidak dikirim. */
 internal class FakeSettingsServer : SettingsV1Api {
     var isDown = false
+    var failOutletUpdate = false
     var settingsPuts = 0
     var outletPuts = 0
     var tenantPuts = 0
@@ -89,6 +90,7 @@ internal class FakeSettingsServer : SettingsV1Api {
 
     val outlets = object : OutletV1Api {
         override suspend fun updateOutlet(id: String, request: UpdateOutletV1RequestDto): Response<ApiEnvelope<OutletV1Dto>> {
+            if (failOutletUpdate) throw java.io.IOException("connect timed out")
             ensureUp()
             outletPuts++
             val outlet = settings.outlet.copy(

@@ -81,11 +81,18 @@ object ReceiptBitmapRasterizer {
         val outH = (srcHeight * scale).roundToInt().coerceIn(1, maxHeightPx)
 
         val gray = FloatArray(outW * outH)
+        // Rata-rata seluruh piksel sumber yang diwakili: mengambil satu piksel saja menghilangkan garis tipis.
         for (y in 0 until outH) {
-            val srcY = ((y.toFloat() / outH) * srcHeight).toInt().coerceIn(0, srcHeight - 1)
+            val top = y * srcHeight / outH
+            val bottom = maxOf(top + 1, (y + 1) * srcHeight / outH)
             for (x in 0 until outW) {
-                val srcX = ((x.toFloat() / outW) * srcWidth).toInt().coerceIn(0, srcWidth - 1)
-                gray[y * outW + x] = toWhiteCompositedLuminance(argbPixels[srcY * srcWidth + srcX]).toFloat()
+                val left = x * srcWidth / outW
+                val right = maxOf(left + 1, (x + 1) * srcWidth / outW)
+                var sum = 0L
+                for (srcY in top until bottom) {
+                    for (srcX in left until right) sum += toWhiteCompositedLuminance(argbPixels[srcY * srcWidth + srcX])
+                }
+                gray[y * outW + x] = sum.toFloat() / ((bottom - top) * (right - left))
             }
         }
 

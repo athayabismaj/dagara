@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
 import id.dagara.app.data.local.database.TbTerminalDatabase
+import id.dagara.app.data.media.PreparedReceiptLogo
 import id.dagara.app.data.media.ReceiptMediaKind
 import id.dagara.app.data.media.ReceiptMediaLocalCache
 import id.dagara.app.data.repository.v1.V1StoreSettingsRepository
@@ -48,6 +49,7 @@ class StoreIdentityViewModelTest {
         tenantId = "ten-1", tenantName = "Maju Jaya", tenantCode = "MAJU", tenantTimezone = "Asia/Makassar",
     )
     private val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3)
+    private val logo = PreparedReceiptLogo(png, "logo.png")
     private lateinit var database: TbTerminalDatabase
     private lateinit var localSettings: LocalAppSettingsDataSource
     private lateinit var mediaCache: ReceiptMediaLocalCache
@@ -217,7 +219,7 @@ class StoreIdentityViewModelTest {
         val page = openPage()
         assertNull(page.uiState.value.logoUrl)
 
-        page.uploadLogo { png to "logo.png" }
+        page.uploadLogo { logo }
         advanceUntilIdle()
 
         assertNotNull(page.uiState.value.logoUrl)
@@ -236,35 +238,100 @@ class StoreIdentityViewModelTest {
     }
 
     @Test
-    fun `logo yang terlalu besar atau bukan gambar ditolak sebelum dikirim`() = runTest(dispatcher) {
+    fun `berkas yang bukan gambar tidak dikirim`() = runTest(dispatcher) {
         val page = openPage()
 
-        page.uploadLogo { (png + ByteArray(ReceiptMediaKind.LOGO.maxBytes)) to "besar.png" }
+        page.uploadLogo { null }
         advanceUntilIdle()
-        assertTrue(page.uiState.value.logoError!!.contains("512 KB"))
+        assertEquals(LOGO_UNREADABLE, page.uiState.value.logoError)
 
-        page.uploadLogo { byteArrayOf(1, 2, 3) to "teks.txt" }
+        page.uploadLogo { throw java.io.IOException("rusak") }
         advanceUntilIdle()
-        assertTrue(page.uiState.value.logoError!!.contains("PNG atau JPEG"))
+        assertEquals(LOGO_UNREADABLE, page.uiState.value.logoError)
         assertNull(server.logoUrl)
+        assertFalse(page.uiState.value.isLogoBusy)
+    }
+
+    @Test
+    fun `logo pertama menyalakan Tampilkan logo`() = runTest(dispatcher) {
+        switchLogo(false)
+        val page = openPage()
+        val before = server.settings.outlet
+
+        page.uploadLogo { logo }
+        advanceUntilIdle()
+
+        assertTrue(server.settings.outlet.showLogoOnReceipt)
+        assertTrue(localSettings.getReceiptIdentityExtras().showLogoOnReceipt)
+        assertNotNull(localSettings.getReceiptIdentityExtras().receiptLogoUrl)
+        assertNotNull(page.uiState.value.logoUrl)
+        assertNull(page.uiState.value.logoError)
+        assertEquals(before.copy(showLogoOnReceipt = true, receiptLogoUrl = server.logoUrl), server.settings.outlet)
+    }
+
+    @Test
+    fun `mengganti logo tidak menyalakan sakelar yang dimatikan`() = runTest(dispatcher) {
+        val page = openPage()
+        page.uploadLogo { logo }
+        advanceUntilIdle()
+        switchLogo(false)
+        val puts = server.outletPuts
+
+        page.uploadLogo { logo }
+        advanceUntilIdle()
+
+        assertFalse(server.settings.outlet.showLogoOnReceipt)
+        assertEquals(puts, server.outletPuts)
+        assertNull(page.uiState.value.logoError)
+    }
+
+    @Test
+    fun `logo yang sudah diunggah dari HP lain dianggap penggantian`() = runTest(dispatcher) {
+        switchLogo(false)
+        val page = openPage()
+        server.settings = server.settings.copy(outlet = server.settings.outlet.copy(receiptLogoUrl = "/logo-lain"))
+
+        page.uploadLogo { logo }
+        advanceUntilIdle()
+
+        assertFalse(server.settings.outlet.showLogoOnReceipt)
+        assertEquals(0, server.outletPuts)
+    }
+
+    @Test
+    fun `sakelar yang gagal disimpan diberitahukan dan logo tetap terunggah`() = runTest(dispatcher) {
+        switchLogo(false)
+        server.failOutletUpdate = true
+        val page = openPage()
+
+        page.uploadLogo { logo }
+        advanceUntilIdle()
+
+        assertEquals(LOGO_SWITCH_NOT_SAVED, page.uiState.value.logoError)
+        assertNotNull(page.uiState.value.logoUrl)
+        assertFalse(page.uiState.value.isLogoBusy)
     }
 
     @Test
     fun `tanpa internet logo tetap tampil dan unggah atau hapus meminta internet`() = runTest(dispatcher) {
-        openPage().apply { uploadLogo { png to "logo.png" } }
+        openPage().apply { uploadLogo { logo } }
         advanceUntilIdle()
         server.isDown = true
 
         val page = openPage()
         assertTrue(File(page.uiState.value.logoFilePath!!).isFile)
 
-        page.uploadLogo { png to "logo.png" }
+        page.uploadLogo { logo }
         advanceUntilIdle()
         assertEquals(IDENTITY_NEEDS_INTERNET, page.uiState.value.logoError)
         page.deleteLogo()
         advanceUntilIdle()
         assertEquals(IDENTITY_NEEDS_INTERNET, page.uiState.value.logoError)
         assertTrue(File(page.uiState.value.logoFilePath!!).isFile)
+    }
+
+    private fun switchLogo(on: Boolean) {
+        server.settings = server.settings.copy(outlet = server.settings.outlet.copy(showLogoOnReceipt = on))
     }
 
     private fun TestScope.openPage(): StoreIdentityViewModel {

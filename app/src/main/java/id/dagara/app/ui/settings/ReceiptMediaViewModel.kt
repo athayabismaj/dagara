@@ -167,7 +167,7 @@ internal class ReceiptMediaViewModel(
 }
 
 /** Dibaca sampai sedikit di atas batas ukuran supaya berkas terlalu besar ditolak dengan pesan yang tepat. */
-internal fun readReceiptMediaUploadBytes(
+private fun readReceiptMediaUploadBytes(
     context: Context,
     uri: Uri,
     kind: ReceiptMediaKind,

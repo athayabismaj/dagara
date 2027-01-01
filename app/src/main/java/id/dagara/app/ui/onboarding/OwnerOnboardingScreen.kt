@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,7 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -49,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -56,6 +59,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.data.repository.v1.OnboardingItemKey
+import id.dagara.app.navigation.AppRoute
 import id.dagara.app.ui.components.AppAlertDialog
 import id.dagara.app.ui.theme.Brand
 import id.dagara.app.ui.theme.BrandTint
@@ -77,7 +81,7 @@ internal fun OwnerOnboardingScreen(
     onClose: () -> Unit,
     onSelectStep: (OnboardingWizardStep) -> Unit,
     onSkipStep: () -> Unit,
-    onOpenReceiptSettings: () -> Unit,
+    onOpenPage: (AppRoute) -> Unit,
     onTenantNameChanged: (String) -> Unit,
     onSaveTenantName: () -> Unit,
     onTaxEnabledChanged: (Boolean) -> Unit,
@@ -230,7 +234,7 @@ internal fun OwnerOnboardingScreen(
                             onPhoneChanged = onPhoneChanged,
                             onReceiptHeaderChanged = onReceiptHeaderChanged,
                             onReceiptFooterChanged = onReceiptFooterChanged,
-                            onOpenReceiptSettings = onOpenReceiptSettings,
+                            onOpenPage = onOpenPage,
                             onSaveOutletAndAdvance = onSaveOutletAndAdvance,
                             onSkip = onSkipStep,
                         )
@@ -457,7 +461,7 @@ private fun Step2OutletAndReceipt(
     onPhoneChanged: (String) -> Unit,
     onReceiptHeaderChanged: (String) -> Unit,
     onReceiptFooterChanged: (String) -> Unit,
-    onOpenReceiptSettings: () -> Unit,
+    onOpenPage: (AppRoute) -> Unit,
     onSaveOutletAndAdvance: () -> Unit,
     onSkip: () -> Unit,
 ) {
@@ -503,19 +507,20 @@ private fun Step2OutletAndReceipt(
         modifier = Modifier.fillMaxWidth(),
     )
 
-    OutlinedButton(
-        onClick = onOpenReceiptSettings,
+    SettingsShortcutButton(
+        label = "Atur logo",
+        icon = Icons.Outlined.Image,
         enabled = !uiState.isSubmitting,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, TbOutline),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("onboarding-open-receipt-settings"),
-    ) {
-        Icon(Icons.Outlined.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp), tint = Brand)
-        Spacer(Modifier.width(8.dp))
-        Text("Atur Logo Struk, QRIS & Rekening Bank", color = Brand, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-    }
+        onClick = { onOpenPage(AppRoute.AdminStoreSettings) },
+        testTag = "onboarding-open-logo",
+    )
+    SettingsShortcutButton(
+        label = "Atur QRIS & rekening",
+        icon = Icons.Outlined.QrCode2,
+        enabled = !uiState.isSubmitting,
+        onClick = { onOpenPage(AppRoute.AdminPaymentSettings) },
+        testTag = "onboarding-open-payment",
+    )
 
     StepActionRow(
         primaryLabel = "Simpan & Lanjut",
@@ -523,6 +528,30 @@ private fun Step2OutletAndReceipt(
         onPrimary = onSaveOutletAndAdvance,
         onSkip = onSkip,
     )
+}
+
+@Composable
+private fun SettingsShortcutButton(
+    label: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, TbOutline),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .testTag(testTag),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = Brand)
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = Brand, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
 }
 
 @Composable

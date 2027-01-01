@@ -549,11 +549,7 @@ internal fun NavGraphBuilder.dashboardGraph(
             OwnerOnboardingRoute(
                 appContainer = appContainer,
                 onClose = { navController.popBackStack() },
-                onOpenReceiptSettings = {
-                    navController.navigate(AppRoute.AdminReceiptSettings.route) {
-                        launchSingleTop = true
-                    }
-                },
+                onOpenPage = { page -> navController.navigate(page.route) { launchSingleTop = true } },
             )
         }
 

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.dagara.app.data.local.database.LocalAppSettingsDataSource
+import id.dagara.app.data.media.PreparedReceiptLogo
 import id.dagara.app.data.media.ReceiptMediaKind
 import id.dagara.app.data.media.ReceiptMediaLocalCache
 import id.dagara.app.data.model.DocumentSettingsValidator
@@ -70,6 +71,8 @@ internal data class StoreIdentityUiState(
 }
 
 internal const val IDENTITY_NEEDS_INTERNET = "Butuh internet. Coba lagi setelah tersambung."
+internal const val LOGO_UNREADABLE = "Berkas ini tidak bisa dibaca sebagai gambar. Pilih gambar lain."
+internal const val LOGO_SWITCH_NOT_SAVED = "Logo terunggah, tetapi belum tampil di struk. Nyalakan \"Tampilkan logo\" di Tampilan struk."
 
 /** Identitas toko: data tersimpan di HP tampil dulu, dan tiap simpan hanya mengubah satu data. */
 internal class StoreIdentityViewModel(
@@ -170,25 +173,40 @@ internal class StoreIdentityViewModel(
         _uiState.update { it.copy(isSaving = false, fieldError = message) }
     }
 
-    fun uploadLogo(read: suspend () -> Pair<ByteArray, String?>) {
+    /**
+     * [read] menyiapkan gambar pilihan; `null` = bukan gambar atau rusak.
+     * Logo pertama langsung menyalakan "Tampilkan logo". Mengganti logo tidak menyentuh sakelar itu.
+     */
+    fun uploadLogo(read: suspend () -> PreparedReceiptLogo?) {
         if (_uiState.value.isLogoBusy) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLogoBusy = true, logoError = null) }
-            val (bytes, name) = runSuspendCatching { read() }.getOrElse { ByteArray(0) to null }
-            val result = repository.uploadReceiptLogo(bytes, name)
-            _uiState.update {
-                if (result is RepositoryResult.Success) {
-                    it.copy(
-                        isLogoBusy = false,
-                        logoUrl = result.data.url ?: it.logoUrl,
-                        logoFilePath = result.data.localFilePath ?: it.logoFilePath,
-                        logoVersion = it.logoVersion + 1,
-                    )
-                } else {
-                    it.copy(isLogoBusy = false, logoError = result.saveError("Logo gagal diunggah. Coba lagi."))
-                }
-            }
+            val error = upload(read)
+            _uiState.update { it.copy(isLogoBusy = false, logoError = error) }
         }
+    }
+
+    /** Pesan kesalahan, atau `null` bila berhasil. */
+    private suspend fun upload(read: suspend () -> PreparedReceiptLogo?): String? {
+        val logo = runSuspendCatching { read() }.getOrNull() ?: return LOGO_UNREADABLE
+        val fallback = "Logo gagal diunggah. Coba lagi."
+        // Keadaan terbaru dari server, bukan simpanan HP, yang menentukan ini logo pertama atau pengganti.
+        val latest = repository.getStoreSettings()
+        if (latest !is RepositoryResult.Success) return latest.saveError(fallback)
+        show(latest.data)
+        val isFirst = _uiState.value.logoUrl == null
+
+        val result = repository.uploadReceiptLogo(logo.bytes, logo.fileName)
+        if (result !is RepositoryResult.Success) return result.saveError(fallback)
+        _uiState.update {
+            it.copy(
+                logoUrl = result.data.url ?: it.logoUrl,
+                logoFilePath = result.data.localFilePath ?: it.logoFilePath,
+                logoVersion = it.logoVersion + 1,
+            )
+        }
+        if (!isFirst || latest.data.showLogoOnReceipt) return null
+        return if (repository.setShowLogoOnReceipt(true) is RepositoryResult.Success) null else LOGO_SWITCH_NOT_SAVED
     }
 
     fun deleteLogo() {
