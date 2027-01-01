@@ -24,14 +24,11 @@ internal data class StoreSettingsUiState(
     val isLoaded: Boolean = false,
     val loadError: String? = null,
     val isSaving: Boolean = false,
-    val isRenamingBusiness: Boolean = false,
     val form: StoreSettingsForm = StoreSettingsForm(),
     val saved: StoreSettingsForm = StoreSettingsForm(),
     val fieldErrors: Map<StoreSettingsField, String> = emptyMap(),
     val error: String? = null,
     val isSaved: Boolean = false,
-    val businessName: String = "",
-    val timezone: String = "",
     val paperSize: String = "58mm",
 ) {
     val hasChanges: Boolean get() = form != saved
@@ -89,28 +86,6 @@ internal class StoreSettingsViewModel(
         }
     }
 
-    fun renameBusiness(newName: String) {
-        if (_uiState.value.isRenamingBusiness) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isRenamingBusiness = true, error = null, isSaved = false) }
-            val result = repository.updateTenantProfile(newName)
-            _uiState.update {
-                if (result is RepositoryResult.Success) {
-                    it.copy(
-                        isRenamingBusiness = false,
-                        businessName = result.data.name,
-                        timezone = result.data.timezone.ifBlank { it.timezone },
-                    )
-                } else {
-                    it.copy(
-                        isRenamingBusiness = false,
-                        error = result.settingsError("Nama usaha gagal diperbarui karena internet bermasalah."),
-                    )
-                }
-            }
-        }
-    }
-
     fun consumeSaved() = _uiState.update { it.copy(isSaved = false) }
 
     private fun showSaveError(result: RepositoryResult<*>) {
@@ -143,8 +118,6 @@ internal class StoreSettingsViewModel(
                 fieldErrors = emptyMap(),
                 error = null,
                 isSaved = isSaved,
-                businessName = settings.tenantName.ifBlank { settings.storeName },
-                timezone = settings.timezone,
             )
         }
     }

@@ -1,6 +1,5 @@
 package id.dagara.app.ui.settings
 
-import id.dagara.app.data.model.DocumentSettingsValidator
 import id.dagara.app.data.model.StoreSettings
 import id.dagara.app.data.model.UpdateStoreSettingsCommand
 import id.dagara.app.ui.common.readNumber
@@ -9,11 +8,11 @@ import java.math.RoundingMode
 import java.util.Locale
 
 /** Halaman pengaturan toko. Tiap halaman hanya mengirim kolom miliknya sendiri. */
-internal enum class StoreSettingsPage { IDENTITY, TAX, RECEIPT, DISCOUNT, ROUNDING }
+internal enum class StoreSettingsPage { TAX, RECEIPT, DISCOUNT, ROUNDING }
 
 internal enum class StoreSettingsField(val serverNames: Set<String>, val label: String) {
     NAME(setOf("name", "storename"), "Nama toko"),
-    BRANCH_LABEL(setOf("branchlabel"), "Label cabang"),
+    BRANCH_LABEL(setOf("branchlabel"), "Nama cabang"),
     ADDRESS(setOf("address"), "Alamat toko"),
     PHONE(setOf("phone"), "Nomor telepon"),
     TAX_RATE(setOf("taxrate"), "Tarif pajak"),
@@ -74,14 +73,6 @@ internal object StoreSettingsLimits {
 
 internal fun StoreSettingsForm.validate(page: StoreSettingsPage): Map<StoreSettingsField, String> = buildMap {
     when (page) {
-        StoreSettingsPage.IDENTITY -> {
-            if (storeName.isBlank()) {
-                put(StoreSettingsField.NAME, "Nama toko tidak boleh kosong.")
-            } else if (storeName.trim().characterCount() > StoreSettingsLimits.NAME) {
-                put(StoreSettingsField.NAME, "Nama toko maksimal ${StoreSettingsLimits.NAME} huruf.")
-            }
-            DocumentSettingsValidator.validateBranchLabel(branchLabel)?.let { put(StoreSettingsField.BRANCH_LABEL, it) }
-        }
         StoreSettingsPage.TAX -> {
             if (!isValidPercent(taxRate)) {
                 put(StoreSettingsField.TAX_RATE, "Tarif pajak harus antara 0 - 100 dan maksimal 2 desimal.")
@@ -101,12 +92,6 @@ internal fun StoreSettingsForm.validate(page: StoreSettingsPage): Map<StoreSetti
 
 /** Panggil hanya setelah [validate] kosong. */
 internal fun StoreSettingsForm.toCommand(page: StoreSettingsPage): UpdateStoreSettingsCommand = when (page) {
-    StoreSettingsPage.IDENTITY -> UpdateStoreSettingsCommand(
-        storeName = storeName.trim(),
-        branchLabel = branchLabel.trim(),
-        address = address.trim(),
-        phone = phone.trim(),
-    )
     StoreSettingsPage.TAX -> UpdateStoreSettingsCommand(
         taxEnabled = taxEnabled,
         taxRate = decimalOrNull(taxRate)?.setScale(StoreSettingsLimits.DECIMALS, RoundingMode.HALF_UP),

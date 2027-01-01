@@ -22,6 +22,10 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import id.dagara.app.data.local.database.CachedStoreConfig
+import id.dagara.app.ui.common.LocalReceiptIdentity
+import id.dagara.app.ui.common.LocalStoreIdentity
+import id.dagara.app.ui.common.ReceiptIdentityUi
 import id.dagara.app.data.model.PosTerminalDto
 import id.dagara.app.data.printer.PrinterConnectionType
 import id.dagara.app.data.repository.v1.BankAccount
@@ -71,7 +75,7 @@ class SettingsPagesUiTest {
         receiptFooter = "Terima kasih",
         taxEnabled = true,
         cashRoundingUnit = 100,
-    ).let { StoreSettingsUiState(isLoading = false, isLoaded = true, form = it, saved = it, businessName = "Maju Jaya", timezone = "Asia/Jakarta") }
+    ).let { StoreSettingsUiState(isLoading = false, isLoaded = true, form = it, saved = it) }
 
     private val sidebar = ProdukSidebarModel(
         userName = "Hendra Wijaya",
@@ -188,12 +192,35 @@ class SettingsPagesUiTest {
         assertEquals(1, backCount)
     }
 
-    // ─── Gambar ───────────────────────────────────────────────────────────────
+    @Test
+    fun receiptPageOnlySwitchesTheLogoAndLinksToStoreIdentity() {
+        var identity by mutableStateOf(ReceiptIdentityUi())
+        var opened = 0
+        val shown = mutableListOf<Boolean>()
+        show("Tampilan struk") {
+            CompositionLocalProvider(
+                LocalReceiptIdentity provides identity,
+                LocalStoreIdentity provides CachedStoreConfig(storeName = "TB Nama Baru"),
+            ) {
+                ReceiptTextContent(storeState, ReceiptMediaUiState(isLoaded = true), { shown += it }, { opened++ }, LightDagaraColors, { _, _ -> }, {})
+            }
+        }
 
-    private fun captureIdentity(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
-        show("Identitas toko", colors, withSidebar) { StoreIdentityContent(storeState, it, colors, { _, _ -> }, {}, {}) }
-        capture(name)
+        listOf("Unggah logo", "Ganti logo", "Hapus").forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
+        composeRule.onNodeWithText("Belum ada logo.").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("receipt-show-logo-switch").assertIsNotEnabled()
+        composeRule.onNodeWithTag("receipt-edit-logo").performScrollTo().performClick()
+        assertEquals(1, opened)
+
+        identity = ReceiptIdentityUi(receiptLogoUrl = "/api/v1/outlets/o/receipt-logo")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("receipt-show-logo-switch").performScrollTo().assertIsEnabled().performClick()
+        assertEquals(listOf(true), shown)
+        // Contoh struk memakai identitas terbaru, bukan isian yang dimuat sebelum nama toko diubah.
+        composeRule.onNodeWithText("0812-3456-7890").assertDoesNotExist()
     }
+
+    // ─── Gambar ───────────────────────────────────────────────────────────────
 
     private fun captureDevice(name: String, colors: DagaraColorTokens, withSidebar: Boolean = false) {
         show("Printer & pemindai", colors, withSidebar) { Device(isOwner = true, colors = colors) }
@@ -229,7 +256,7 @@ class SettingsPagesUiTest {
 
     private fun captureReceipt(name: String, colors: DagaraColorTokens) {
         show("Tampilan struk", colors) {
-            ReceiptTextContent(storeState, ReceiptMediaUiState(isLoaded = true), ImageActions({}, {}), {}, colors, { _, _ -> }, {})
+            ReceiptTextContent(storeState, ReceiptMediaUiState(isLoaded = true), {}, {}, colors, { _, _ -> }, {})
         }
         capture(name)
     }
@@ -254,8 +281,6 @@ class SettingsPagesUiTest {
         capture(name)
     }
 
-    @Test fun identitasHpTerang() = captureIdentity("identitas_hp_terang", LightDagaraColors)
-    @Test fun identitasHpGelap() = captureIdentity("identitas_hp_gelap", DarkDagaraColors)
     @Test fun pajakHpTerang() = captureTax("pajak_hp_terang", LightDagaraColors)
     @Test fun pajakHpGelap() = captureTax("pajak_hp_gelap", DarkDagaraColors)
     @Test fun diskonHpTerang() = captureDiscount("diskon_hp_terang", LightDagaraColors)
@@ -275,7 +300,6 @@ class SettingsPagesUiTest {
     @Test fun bantuanHpTerang() = captureHelp("bantuan_hp_terang", LightDagaraColors)
     @Test fun bantuanHpGelap() = captureHelp("bantuan_hp_gelap", DarkDagaraColors)
 
-    @Test @Config(qualifiers = TABLET) fun identitasTablet() = captureIdentity("identitas_tablet_terang", LightDagaraColors, withSidebar = true)
     @Test @Config(qualifiers = TABLET) fun printerTablet() = captureDevice("printer_tablet_gelap", DarkDagaraColors, withSidebar = true)
     @Test @Config(qualifiers = TABLET) fun diskonTabletTerang() = captureDiscount("diskon_tablet_terang", LightDagaraColors, withSidebar = true)
     @Test @Config(qualifiers = TABLET) fun diskonTabletGelap() = captureDiscount("diskon_tablet_gelap", DarkDagaraColors, withSidebar = true)

@@ -59,7 +59,7 @@ class StoreSettingsValidationErrorTest {
     @Test
     fun outletValidationErrorRoutesByDetailsFieldIgnoringMessageText() = runTest(testDispatcher) {
         val fakeRepo = FakeStoreSettingsRepository()
-        val vm = StoreSettingsViewModel(StoreSettingsPage.IDENTITY, fakeRepo, localSettings)
+        val vm = StoreIdentityViewModel(fakeRepo, localSettings, mediaCache = null) { null }
         advanceUntilIdle()
 
         // Server mengirim VALIDATION_ERROR untuk branchLabel, tetapi teks message sengaja menyesatkan.
@@ -71,17 +71,18 @@ class StoreSettingsValidationErrorTest {
                 put("reason", "too_long")
             },
         )
+        vm.open(IdentityField.BRANCH)
+        vm.type("Cabang Panjang")
         vm.save()
         advanceUntilIdle()
 
-        assertNull(vm.uiState.value.error)
-        assertNull(vm.uiState.value.fieldErrors[StoreSettingsField.NAME])
-        assertTrue(vm.uiState.value.fieldErrors[StoreSettingsField.BRANCH_LABEL].orEmpty().contains("Label cabang"))
-        assertTrue(vm.uiState.value.fieldErrors[StoreSettingsField.BRANCH_LABEL].orEmpty().contains("panjang"))
+        val branchError = vm.uiState.value.fieldError.orEmpty()
+        assertTrue(branchError.contains("Nama cabang"))
+        assertTrue(branchError.contains("panjang"))
 
-        // Mengedit branchLabel menghapus error kolom tersebut.
-        vm.edit(StoreSettingsField.BRANCH_LABEL) { copy(branchLabel = "Cabang Baru") }
-        assertNull(vm.uiState.value.fieldErrors[StoreSettingsField.BRANCH_LABEL])
+        // Mengetik lagi menghapus pesan di bawah kolom.
+        vm.type("Cabang Baru")
+        assertNull(vm.uiState.value.fieldError)
 
         // Error field address dari server.
         fakeRepo.updateResult = RepositoryResult.Error(
@@ -92,13 +93,15 @@ class StoreSettingsValidationErrorTest {
                 put("reason", "control_char")
             },
         )
+        vm.close()
+        vm.open(IdentityField.ADDRESS)
+        vm.type("Jl. Baru")
         vm.save()
         advanceUntilIdle()
 
-        assertNull(vm.uiState.value.error)
-        assertNull(vm.uiState.value.fieldErrors[StoreSettingsField.PHONE])
-        assertTrue(vm.uiState.value.fieldErrors[StoreSettingsField.ADDRESS].orEmpty().contains("Alamat toko"))
-        assertTrue(vm.uiState.value.fieldErrors[StoreSettingsField.ADDRESS].orEmpty().contains("tanda khusus"))
+        val addressError = vm.uiState.value.fieldError.orEmpty()
+        assertTrue(addressError.contains("Alamat toko"))
+        assertTrue(addressError.contains("tanda khusus"))
     }
 
     private class FakeStoreSettingsRepository : StoreSettingsRepository {

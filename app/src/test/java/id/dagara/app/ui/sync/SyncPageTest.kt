@@ -214,6 +214,10 @@ class SyncPageTest {
         composeRule.waitForIdle()
         assertEquals("catatan akun lain yang belum pasti", 1, warnings())
 
+        state = allSent.copy(hasUncertainRecords = true)
+        composeRule.waitForIdle()
+        assertEquals("catatan akun lain yang umurnya belum sehari", 1, warnings())
+
         state = allSent
         composeRule.waitForIdle()
         assertEquals(0, warnings())

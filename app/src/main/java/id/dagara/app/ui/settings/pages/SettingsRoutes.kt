@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dagara.app.data.di.AppContainer
 import id.dagara.app.data.di.currentOutletId
+import id.dagara.app.data.media.ReceiptMediaKind
 import id.dagara.app.data.session.SessionUser
 import id.dagara.app.navigation.AppAccessPolicy
 import id.dagara.app.navigation.AppCapability
@@ -25,12 +26,16 @@ import id.dagara.app.ui.settings.DocumentSettingsCard
 import id.dagara.app.ui.settings.DocumentSettingsViewModel
 import id.dagara.app.ui.settings.ReceiptMediaViewModel
 import id.dagara.app.ui.settings.ScreenLockViewModel
+import id.dagara.app.ui.settings.StoreIdentityViewModel
+import id.dagara.app.ui.settings.readReceiptMediaUploadBytes
 import id.dagara.app.ui.settings.SettingsPinLockDeps
 import id.dagara.app.ui.settings.StoreSettingsPage
 import id.dagara.app.ui.settings.StoreSettingsViewModel
 import id.dagara.app.ui.theme.DagaraColorTokens
 import id.dagara.app.ui.theme.rememberDagaraColors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** Yang dibutuhkan setiap halaman pengaturan dari navigasi. */
 internal class SettingsPageHost(
@@ -39,6 +44,8 @@ internal class SettingsPageHost(
     val onBack: () -> Unit,
     val onProfileClick: () -> Unit,
     val onLogout: () -> Unit,
+    /** `null` = akun ini tidak boleh membuka Identitas toko. */
+    val onOpenStoreIdentity: (() -> Unit)? = null,
 ) {
     val hasOwnerSidebar: Boolean get() = AppAccessPolicy.can(user, AppCapability.BACKOFFICE)
 }
@@ -108,12 +115,37 @@ private fun SettingsPageHost.receiptMediaViewModel(): ReceiptMediaViewModel = vi
 
 @Composable
 internal fun StoreIdentityRoute(host: SettingsPageHost) {
-    val viewModel = host.storeSettingsViewModel(StoreSettingsPage.IDENTITY)
+    val context = LocalContext.current.applicationContext
+    val container = host.container
+    val viewModel: StoreIdentityViewModel = viewModel(
+        factory = remember(container) {
+            StoreIdentityViewModel.factory(
+                repository = container.storeSettingsRepository,
+                localSettings = container.localAppSettingsDataSource,
+                mediaCache = container.receiptMediaLocalCache,
+                sessionProvider = container.sessionManager::readSessionUser,
+            )
+        },
+    )
     val state by viewModel.uiState.collectAsState()
     val colors = rememberDagaraColors()
-    host.Frame("Identitas toko", colors, state.isSaved, viewModel::consumeSaved, state.hasChanges) { isTablet ->
-        StoreSettingsBody(state, colors, viewModel::load) {
-            StoreIdentityContent(state, isTablet, colors, viewModel::edit, viewModel::save, viewModel::renameBusiness)
+    val actions = remember(viewModel, context) {
+        StoreIdentityActions(
+            onOpen = viewModel::open,
+            onType = viewModel::type,
+            onSave = viewModel::save,
+            onClose = viewModel::close,
+            onUploadLogo = { uri ->
+                viewModel.uploadLogo { withContext(Dispatchers.IO) { readReceiptMediaUploadBytes(context, uri, ReceiptMediaKind.LOGO) } }
+            },
+            onDeleteLogo = viewModel::deleteLogo,
+        )
+    }
+    host.Frame("Identitas toko", colors) { isTablet ->
+        when {
+            state.isLoaded -> StoreIdentityContent(state, isTablet, colors, actions)
+            state.isLoading -> SettingsLoading(colors)
+            else -> SettingsLoadFailed(state.loadError.orEmpty(), viewModel::load, colors)
         }
     }
 }
@@ -217,11 +249,8 @@ internal fun ReceiptSettingsRoute(host: SettingsPageHost) {
             ReceiptTextContent(
                 state = state,
                 media = media,
-                logoActions = ImageActions(
-                    onUpload = { mediaViewModel.uploadLogo(context.applicationContext, it) },
-                    onDelete = mediaViewModel::deleteLogo,
-                ),
                 onShowLogoChanged = mediaViewModel::setShowLogo,
+                onEditLogo = host.onOpenStoreIdentity,
                 colors = colors,
                 onEdit = viewModel::edit,
                 onSave = viewModel::save,

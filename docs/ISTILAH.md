@@ -25,6 +25,7 @@ Sumber: review `docs/review/REVIEW-UX-SAAS.md` (lampiran C, temuan A9) dan spesi
 | Kasir | Cashier, Kasir Bertugas | |
 | Usaha | Tenant, Bisnis | Akun usaha secara keseluruhan; "Pindah usaha", "Kode usaha". |
 | Toko | Outlet, Cabang | Tempat berjualan; "Identitas toko". |
+| Nama cabang | Label cabang | Baris di Identitas toko; tercetak di bawah nama toko pada faktur dan surat jalan. |
 | Nama pengguna | Username | Untuk masuk kasir. |
 | Kata sandi | Password, Sandi | "Lupa kata sandi?" |
 | PIN | Pin, PIN manager | "Lupa PIN?", "Atur ulang PIN". |

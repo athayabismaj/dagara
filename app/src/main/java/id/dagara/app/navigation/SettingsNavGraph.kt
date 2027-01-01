@@ -55,6 +55,8 @@ internal fun NavGraphBuilder.settingsGraph(
                     onBack = { navController.popOrFallbackToDashboard(user.role) },
                     onProfileClick = { open(user.profileRoute()) },
                     onLogout = { signOut(authViewModel, sessionManager, navController) },
+                    onOpenStoreIdentity = { open(AppRoute.AdminStoreSettings.route) }
+                        .takeIf { AppRouteAccessPolicy.isAllowed(AppRoute.AdminStoreSettings.route, user) },
                 ),
             )
         }

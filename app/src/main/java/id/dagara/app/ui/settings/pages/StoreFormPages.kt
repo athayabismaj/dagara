@@ -14,12 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import id.dagara.app.data.model.DocumentSettingsValidator
 import id.dagara.app.ui.settings.ProfileConfirmDialog
 import id.dagara.app.ui.settings.ProfileFormField
 import id.dagara.app.ui.settings.StoreSettingsField
 import id.dagara.app.ui.settings.StoreSettingsForm
-import id.dagara.app.ui.settings.StoreSettingsLimits
 import id.dagara.app.ui.settings.StoreSettingsUiState
 import id.dagara.app.ui.theme.DagaraColorTokens
 
@@ -40,134 +38,6 @@ internal fun ColumnScope.StoreSettingsBody(
         }
         state.isLoading -> SettingsLoading(colors)
         else -> SettingsLoadFailed(state.loadError ?: "Pengaturan gagal dimuat.", onRetry, colors)
-    }
-}
-
-@Composable
-internal fun ColumnScope.StoreIdentityContent(
-    state: StoreSettingsUiState,
-    isTablet: Boolean,
-    colors: DagaraColorTokens,
-    onEdit: EditStoreSettings,
-    onSave: () -> Unit,
-    onRenameBusiness: (String) -> Unit,
-) {
-    var showRename by remember { mutableStateOf(false) }
-    val form = state.form
-    val errors = state.fieldErrors
-
-    SettingsCard(
-        title = "Informasi toko",
-        description = "Tampil di struk, faktur, dan surat jalan.",
-        colors = colors,
-        modifier = Modifier.testTag("settings-section-store"),
-    ) {
-        ProfileFormField(
-            label = "Nama toko",
-            value = form.storeName,
-            onValueChange = { onEdit(StoreSettingsField.NAME) { copy(storeName = it) } },
-            colors = colors,
-            errorMessage = errors[StoreSettingsField.NAME],
-            fieldTestTag = "settings-store-name",
-        )
-        ProfileFormField(
-            label = "Nomor telepon",
-            value = form.phone,
-            onValueChange = { onEdit(StoreSettingsField.PHONE) { copy(phone = it) } },
-            colors = colors,
-            placeholder = "Nomor telepon atau WhatsApp toko",
-            errorMessage = errors[StoreSettingsField.PHONE],
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            fieldTestTag = "settings-store-phone",
-        )
-        SettingsMultilineField(
-            label = "Alamat",
-            value = form.address,
-            onValueChange = { onEdit(StoreSettingsField.ADDRESS) { copy(address = it) } },
-            colors = colors,
-            placeholder = "Alamat lengkap toko",
-            errorMessage = errors[StoreSettingsField.ADDRESS],
-            fieldTestTag = "settings-store-address",
-        )
-        val branchLength = DocumentSettingsValidator.codePointLength(form.branchLabel)
-        ProfileFormField(
-            label = "Label cabang (opsional)",
-            value = form.branchLabel,
-            onValueChange = { onEdit(StoreSettingsField.BRANCH_LABEL) { copy(branchLabel = it) } },
-            colors = colors,
-            placeholder = "Contoh: Cabang Bandung",
-            helperText = "Tampil di bawah nama toko pada faktur dan surat jalan " +
-                "($branchLength/${DocumentSettingsValidator.MAX_BRANCH_LABEL_LENGTH}).",
-            errorMessage = errors[StoreSettingsField.BRANCH_LABEL],
-            fieldTestTag = "settings-branch-label",
-        )
-        SettingsSaveButton(state.isSaving, state.hasChanges, onSave, colors, "settings-store-save")
-    }
-
-    SettingsCard(title = "Usaha", colors = colors) {
-        SettingsValue("Nama usaha", state.businessName.ifBlank { "Belum tersedia" }, colors, valueTestTag = "settings-tenant-name-value")
-        SettingsValue("Zona waktu", state.timezone.ifBlank { "Belum tersedia" }, colors)
-        SettingsHint("Zona waktu menentukan tanggal di laporan dan tidak bisa diubah.", colors)
-        SettingsOutlineButton(
-            text = "Ubah nama usaha",
-            onClick = { showRename = true },
-            colors = colors,
-            isLoading = state.isRenamingBusiness,
-            modifier = Modifier.testTag("settings-edit-tenant-name-btn"),
-        )
-    }
-
-    if (showRename) {
-        RenameBusinessSheet(
-            currentName = state.businessName,
-            isTablet = isTablet,
-            colors = colors,
-            onDismiss = { showRename = false },
-            onConfirm = {
-                showRename = false
-                onRenameBusiness(it)
-            },
-        )
-    }
-}
-
-@Composable
-private fun RenameBusinessSheet(
-    currentName: String,
-    isTablet: Boolean,
-    colors: DagaraColorTokens,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit,
-) {
-    var name by remember { mutableStateOf(currentName) }
-    var error by remember { mutableStateOf<String?>(null) }
-    SettingsFormSheet(
-        title = "Ubah nama usaha",
-        isTablet = isTablet,
-        colors = colors,
-        onDismiss = onDismiss,
-        onSubmit = {
-            val clean = name.trim()
-            when {
-                clean.isEmpty() -> error = "Nama usaha tidak boleh kosong."
-                clean.length > StoreSettingsLimits.NAME -> error = "Nama usaha maksimal ${StoreSettingsLimits.NAME} huruf."
-                else -> onConfirm(clean)
-            }
-        },
-        testTag = "settings-rename-business",
-    ) {
-        ProfileFormField(
-            label = "Nama usaha",
-            value = name,
-            onValueChange = {
-                name = it
-                error = null
-            },
-            colors = colors,
-            helperText = "Berubah di semua perangkat. Kode usaha untuk masuk kasir tetap sama.",
-            errorMessage = error,
-            fieldTestTag = "settings-tenant-name-input",
-        )
     }
 }
 

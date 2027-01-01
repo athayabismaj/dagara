@@ -234,6 +234,28 @@ class CashierSyncRepositoryAndViewModelTest {
         }
     }
 
+    /** Dasar peringatan "jangan hapus aplikasi": yang belum sehari dan milik akun lain juga terhitung. */
+    @Test
+    fun aFreshUncertainRecordOfAnotherAccountStillCountsAsUnsentOnThisPhone() = runBlocking {
+        withTimeout(10_000L) {
+            database.pendingSubmissionDao().upsert(
+                PendingSubmissionEntity(
+                    ownerUserId = "kasir-b", scope = PendingSubmissionScopes.cashOut("s-1"), idempotencyKey = "k-1",
+                    intentJson = "amount=1", status = PendingSubmissionStatus.AMBIGUOUS.name,
+                    createdAt = fakeClockMillis, updatedAt = fakeClockMillis,
+                ),
+            )
+            sessionManager.updateSessionUser(
+                SessionUser(name = "Bu Rina", role = "OWNER", isActive = true, userId = "pemilik", tenantId = "usaha-1"),
+            )
+
+            val snapshot = repository.observeSnapshot().first { it.hasUncertainRecords }
+
+            assertTrue(snapshot.otherUsersUncertain.isEmpty())
+            assertTrue(snapshot.items.isEmpty())
+        }
+    }
+
     /** Penyesuaian stok yang belum pasti: satu baris per barang, hanya untuk pengirimnya di usaha yang sama. */
     @Test
     fun uncertainStockAdjustmentsNameTheProductAndStayWithTheirTenant() = runBlocking {

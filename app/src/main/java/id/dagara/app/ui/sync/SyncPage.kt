@@ -80,7 +80,8 @@ internal fun ColumnScope.SyncPageContent(
     val (unsent, finished) = state.items.partition { it.status.isUnsent() }
 
     // Data akun lain di HP ini juga hilang bila aplikasinya dihapus.
-    val keepApp = unsent.isNotEmpty() || state.otherUsersPendingSyncCount > 0 || state.otherUsersUncertain.isNotEmpty()
+    val keepApp = unsent.isNotEmpty() || state.otherUsersPendingSyncCount > 0 || state.otherUsersUncertain.isNotEmpty() ||
+        state.hasUncertainRecords
 
     SyncStatusCard(state, unsent.size, keepApp, colors, onSendNow, onCheckConnection)
     state.offlineSessionAgeAlert?.let { OfflineSessionAgeBanner(alert = it, modifier = Modifier.fillMaxWidth()) }

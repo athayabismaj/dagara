@@ -125,10 +125,10 @@ object DocumentSettingsValidator {
         val trimmed = raw?.trim().orEmpty()
         if (trimmed.isEmpty()) return null
         if (containsForbiddenControlChar(trimmed)) {
-            return "Label cabang tidak boleh berisi baris baru atau karakter kontrol."
+            return "Nama cabang tidak boleh berisi baris baru atau karakter kontrol."
         }
         if (codePointLength(trimmed) > MAX_BRANCH_LABEL_LENGTH) {
-            return "Label cabang maksimal $MAX_BRANCH_LABEL_LENGTH karakter."
+            return "Nama cabang maksimal $MAX_BRANCH_LABEL_LENGTH karakter."
         }
         return null
     }

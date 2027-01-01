@@ -35,7 +35,7 @@ internal data class ReceiptMediaUiState(
     val error: String? = null,
 )
 
-/** Logo struk dan gambar QRIS outlet. Keduanya disimpan sendiri, terpisah dari isian teks. */
+/** Sakelar logo struk dan gambar QRIS outlet. Keduanya disimpan sendiri, terpisah dari isian teks. */
 internal class ReceiptMediaViewModel(
     private val repository: StoreSettingsRepository,
     private val localSettings: LocalAppSettingsDataSource,
@@ -55,41 +55,6 @@ internal class ReceiptMediaViewModel(
                 is RepositoryResult.Success -> applySaved(result.data.showLogoOnReceipt, result.data.outletId)
                 else -> _uiState.update {
                     it.copy(error = result.settingsError("Gambar struk gagal dimuat. Periksa internet, lalu coba lagi."))
-                }
-            }
-        }
-    }
-
-    fun uploadLogo(context: Context, uri: Uri) {
-        if (_uiState.value.isLogoBusy) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLogoBusy = true, error = null) }
-            val (bytes, name) = readImage(context, uri, ReceiptMediaKind.LOGO)
-            val result = repository.uploadReceiptLogo(bytes, name)
-            _uiState.update {
-                if (result is RepositoryResult.Success) {
-                    it.copy(
-                        isLogoBusy = false,
-                        logoUrl = result.data.url ?: it.logoUrl,
-                        logoFilePath = result.data.localFilePath ?: it.logoFilePath,
-                    )
-                } else {
-                    it.copy(isLogoBusy = false, error = result.settingsError("Logo struk gagal diunggah karena internet bermasalah."))
-                }
-            }
-        }
-    }
-
-    fun deleteLogo() {
-        if (_uiState.value.isLogoBusy) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLogoBusy = true, error = null) }
-            val result = repository.deleteReceiptLogo()
-            _uiState.update {
-                if (result is RepositoryResult.Success) {
-                    it.copy(isLogoBusy = false, logoUrl = null, logoFilePath = null)
-                } else {
-                    it.copy(isLogoBusy = false, error = result.settingsError("Logo struk gagal dihapus karena internet bermasalah."))
                 }
             }
         }
@@ -202,7 +167,7 @@ internal class ReceiptMediaViewModel(
 }
 
 /** Dibaca sampai sedikit di atas batas ukuran supaya berkas terlalu besar ditolak dengan pesan yang tepat. */
-private fun readReceiptMediaUploadBytes(
+internal fun readReceiptMediaUploadBytes(
     context: Context,
     uri: Uri,
     kind: ReceiptMediaKind,

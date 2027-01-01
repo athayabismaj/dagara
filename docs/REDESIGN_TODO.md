@@ -220,6 +220,7 @@ tampilan struk, perangkat & printer, profil), pengguna & akses (`ui/users/`, `Ow
   nilai sekarang di tiap baris. Menu kasir menjadi satu daftar tanpa kelompok.
   Sejak `feat/pengaturan-tiga-kelompok` kedua menu memakai Operasional · Akun · Aplikasi, dengan Keluar di baris terakhir.
   Menu pemilik kemudian dipisah per fitur: Toko · Pembayaran · Struk & printer · Karyawan · Akun · Aplikasi; menu kasir tetap tiga kelompok.
+  Identitas toko menjadi daftar (Logo, Profil toko, Lainnya) yang diubah per baris; logo hanya diatur di sana.
 - [x] P1 · A4-b — Empat pintu urusan sinkron (Sinkronisasi, Perlu ditinjau, Sinkron Data kasir, aksi toast).
   Path: `ui/sync/SyncCenterScreen.kt` (1.720), `ui/dashboard/owner/OwnerSyncReviewScreen.kt`,
   `ui/cashier/sync/CashierSyncScreen.kt`.

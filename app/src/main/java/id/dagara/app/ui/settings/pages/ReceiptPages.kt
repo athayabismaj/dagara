@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,11 +29,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.dagara.app.ui.common.LocalReceiptIdentity
+import id.dagara.app.ui.common.LocalStoreIdentity
 import id.dagara.app.ui.salestransactions.OfflineCapableReceiptImage
 import id.dagara.app.ui.settings.ProfileConfirmDialog
 import id.dagara.app.ui.settings.ReceiptMediaUiState
@@ -60,13 +63,17 @@ private fun rememberImage(path: String?, url: String?, fallbackFile: File?): Rec
 internal fun ColumnScope.ReceiptTextContent(
     state: StoreSettingsUiState,
     media: ReceiptMediaUiState,
-    logoActions: ImageActions,
     onShowLogoChanged: (Boolean) -> Unit,
+    /** `null` = akun ini tidak boleh membuka Identitas toko. */
+    onEditLogo: (() -> Unit)?,
     colors: DagaraColorTokens,
     onEdit: EditStoreSettings,
     onSave: () -> Unit,
 ) {
-    val logo = rememberImage(media.logoFilePath, media.logoUrl, LocalReceiptIdentity.current.logoFile)
+    // Dibaca dari sumber yang sama dengan struk, jadi sudah baru sepulang dari Identitas toko.
+    val identity = LocalReceiptIdentity.current
+    val logo = ReceiptImage(identity.logoFile, identity.receiptLogoUrl)
+    val store = LocalStoreIdentity.current
 
     SettingsCard(title = "Teks struk", colors = colors, modifier = Modifier.testTag("settings-section-receipt")) {
         SettingsMultilineField(
@@ -88,38 +95,34 @@ internal fun ColumnScope.ReceiptTextContent(
         SettingsSaveButton(state.isSaving, state.hasChanges, onSave, colors, "settings-receipt-save")
     }
 
-    SettingsCard(
-        title = "Logo",
-        description = "PNG atau JPEG, maksimal 512 KB. Langsung tersimpan setelah dipilih.",
-        colors = colors,
-        modifier = Modifier.testTag("settings-receipt-media-card"),
-    ) {
-        ImagePicker(
-            image = logo,
-            name = "logo",
-            isBusy = media.isLogoBusy,
-            enabled = media.isLoaded,
-            deleteMessage = "Logo tidak lagi tampil di struk.",
-            tagPrefix = "receipt",
-            tagSuffix = "logo",
-            actions = logoActions,
+    SettingsCard(title = "Logo", colors = colors, modifier = Modifier.testTag("settings-receipt-media-card")) {
+        SettingsSwitchRow(
+            title = "Tampilkan logo",
+            description = if (logo.exists) null else "Belum ada logo.",
+            checked = media.showLogoOnReceipt,
+            onCheckedChange = onShowLogoChanged,
+            enabled = media.isLoaded && !media.isLogoBusy && (logo.exists || media.showLogoOnReceipt),
             colors = colors,
+            modifier = Modifier.testTag("receipt-show-logo-switch"),
         )
-        if (logo.exists) {
-            SettingsSwitchRow(
-                title = "Tampilkan logo di struk",
-                checked = media.showLogoOnReceipt,
-                onCheckedChange = onShowLogoChanged,
-                enabled = media.isLoaded && !media.isLogoBusy,
-                colors = colors,
-                modifier = Modifier.testTag("receipt-show-logo-switch"),
-            )
+        if (onEditLogo != null) {
+            Box(
+                modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onEditLogo).testTag("receipt-edit-logo"),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text("Ubah logo", style = profileTextStyle(14.sp, 20.sp, FontWeight.SemiBold, colors.tautan))
+            }
         }
         SettingsError(media.error, colors)
     }
 
     SettingsCard(title = "Contoh struk", description = "Barang dan angkanya hanya contoh.", colors = colors) {
-        ReceiptSample(state.form, state.paperSize, logo.takeIf { media.showLogoOnReceipt && it.exists })
+        val form = if (store.storeName.isBlank()) {
+            state.form
+        } else {
+            state.form.copy(storeName = store.storeName, address = store.address.orEmpty(), phone = store.phone.orEmpty())
+        }
+        ReceiptSample(form, state.paperSize, logo.takeIf { media.showLogoOnReceipt && it.exists })
     }
 }
 

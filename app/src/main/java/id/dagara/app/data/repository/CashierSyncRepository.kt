@@ -146,6 +146,8 @@ data class CashierSyncSnapshot(
     val clockWarning: CashierClockWarning? = null,
     val otherUsersPendingSyncCount: Int = 0,
     val otherUsersUncertain: List<OtherUserUncertain> = emptyList(),
+    /** Ada catatan belum pasti di HP ini milik siapa pun, berapa pun umurnya. */
+    val hasUncertainRecords: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -347,6 +349,7 @@ class CashierSyncRepository(
             offlineSessionAgeAlert = ageAlert,
             clockWarning = clockWarning,
             otherUsersPendingSyncCount = partitioned.otherUsersPendingSyncCount,
+            hasUncertainRecords = userScoped.allSubmissions.any { isUserPendingSubmissionScope(it.scope, null) && isActive(it) },
             otherUsersUncertain = otherUsersUncertain(
                 userScoped.allSubmissions, userScoped.ownerUserId, activeTenantId, userScoped.userNames, wallNow, isActive,
             ),
